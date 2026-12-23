@@ -18,6 +18,11 @@ var _message_timer := 0.0
 func _ready() -> void:
 	_build_ui()
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		pause_requested.emit()
+		get_viewport().set_input_as_handled()
+
 func _process(delta: float) -> void:
 	if _message_timer > 0.0:
 		_message_timer -= delta
