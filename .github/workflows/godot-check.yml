@@ -14,6 +14,10 @@ jobs:
     name: Import, parse and launch project
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        # Explicit bash enables pipefail, so "| tee" keeps Godot's exit code.
+        shell: bash
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -32,10 +36,18 @@ jobs:
         run: godot --headless --editor --path . --import --quit
 
       - name: Parse project and scripts
-        run: godot --headless --editor --path . --quit
+        run: godot --headless --editor --path . --quit 2>&1 | tee parse.log
 
       - name: Launch main scene headlessly
-        run: godot --headless --path . --quit-after 5
+        run: godot --headless --path . --quit-after 5 2>&1 | tee launch.log
+
+      # Godot can exit with code 0 even when a script fails to load.
+      - name: Fail on script errors
+        run: |
+          if grep -nE "SCRIPT ERROR|Parse Error|Failed to load script" parse.log launch.log; then
+            echo "::error::Godot reported script errors (see lines above)"
+            exit 1
+          fi
 
       - name: Upload Godot logs
         if: always()

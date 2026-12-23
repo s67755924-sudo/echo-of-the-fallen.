@@ -260,6 +260,7 @@ func _on_dialogue_finished() -> void:
 			_update_objective()
 			_wake_stalker()
 			_save_progress()
+			player.controls_enabled = true
 		"gate":
 			gate_open = true
 			chapter_complete = true
@@ -269,7 +270,7 @@ func _on_dialogue_finished() -> void:
 		"end":
 			player.controls_enabled = true
 			hud.show_message("ГЛАВА I ЗАВЕРШЕНА · Прогресс сохранён.", 8.0)
-		queue_redraw()
+	queue_redraw()
 
 func _on_echo_requested(kind: int, origin: Vector2) -> void:
 	var pulse = EchoPulse.new()
@@ -278,17 +279,21 @@ func _on_echo_requested(kind: int, origin: Vector2) -> void:
 		ambient_audio.trigger_echo(kind)
 	pulse.launch(origin, kind)
 	echo_reveal = [0.65, 1.5, 2.8][kind]
-	_test_resonator(kind, origin)
-	if is_instance_valid(stalker) and stalker.active:
-		stalker.react_to_echo(kind, origin)
 	var lines := [
 		"Короткий импульс. Камень отвечает сухим щелчком.",
 		"Среднее эхо раскрывает трещины в кладке.",
 		"Долгий крик уходит за стены. И кто-то отвечает издалека."
 	]
 	hud.show_message(lines[kind], 2.8)
+	# Puzzle feedback comes after the generic line so it is not overwritten.
+	_test_resonator(kind, origin)
+	if is_instance_valid(stalker) and stalker.active:
+		stalker.react_to_echo(kind, origin)
 
 func _test_resonator(kind: int, origin: Vector2) -> void:
+	# A solved puzzle stays solved: later echoes must not reset it.
+	if puzzle_step >= RESONATORS.size():
+		return
 	var nearest_index := -1
 	var nearest_distance := 99999.0
 	for i in range(RESONATORS.size()):
