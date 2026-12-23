@@ -8,6 +8,7 @@ const EchoPulse = preload("res://scripts/echo_pulse.gd")
 const STALKER_SCRIPT = preload("res://scripts/shadow_stalker.gd")
 const BACKGROUND_TEXTURE = preload("res://assets/chapter_01_sanctuary.svg")
 const TITLE_SCRIPT = preload("res://scripts/title_screen.gd")
+const AMBIENT_SCRIPT = preload("res://scripts/ambient_audio.gd")
 
 const FLOWER_POSITION := Vector2(525, 735)
 const GATE_POSITION := Vector2(360, 250)
@@ -18,6 +19,7 @@ var pulse_layer: Node2D
 var hud: CanvasLayer
 var dialogue: CanvasLayer
 var title_screen: CanvasLayer
+var ambient_audio: AudioStreamPlayer
 var stalker
 var world_time := 0.0
 var flower_found := false
@@ -38,6 +40,10 @@ func _ready() -> void:
 	player.position = Vector2(360, 850)
 	add_child(player)
 	player.echo_requested.connect(_on_echo_requested)
+
+	ambient_audio = AudioStreamPlayer.new()
+	ambient_audio.set_script(AMBIENT_SCRIPT)
+	add_child(ambient_audio)
 
 	hud = HUD_SCRIPT.new()
 	add_child(hud)
@@ -254,6 +260,8 @@ func _on_dialogue_finished() -> void:
 func _on_echo_requested(kind: int, origin: Vector2) -> void:
 	var pulse = EchoPulse.new()
 	pulse_layer.add_child(pulse)
+	if is_instance_valid(ambient_audio):
+		ambient_audio.trigger_echo(kind)
 	pulse.launch(origin, kind)
 	echo_reveal = [0.65, 1.5, 2.8][kind]
 	_test_resonator(kind, origin)
