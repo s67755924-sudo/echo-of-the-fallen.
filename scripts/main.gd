@@ -56,6 +56,7 @@ func _ready() -> void:
 	dialogue.finished.connect(_on_dialogue_finished)
 	_build_environment()
 	_load_progress()
+	_update_objective()
 	player.controls_enabled = false
 	title_screen = TITLE_SCRIPT.new()
 	title_screen.has_save = not SAVE_SCRIPT.read_progress().is_empty()
@@ -75,6 +76,7 @@ func _on_start_requested(new_game: bool) -> void:
 		chapter_complete = false
 		player.global_position = Vector2(360, 850)
 		SAVE_SCRIPT.erase()
+	_update_objective()
 	if chapter_complete:
 		_show_dialogue("end")
 	elif flower_found:
@@ -242,13 +244,16 @@ func _on_dialogue_finished() -> void:
 	match _dialogue_action:
 		"opening":
 			player.controls_enabled = true
+			_update_objective()
 			hud.show_message("Найди три резонатора. Повтори их ритм: короткий, средний, долгий.", 7.0)
 		"flower":
 			flower_found = true
+			_update_objective()
 			_wake_stalker()
 			_save_progress()
 		"gate":
 			gate_open = true
+			_update_objective()
 			chapter_complete = true
 			_save_progress()
 			_show_dialogue("end")
@@ -286,6 +291,7 @@ func _test_resonator(kind: int, origin: Vector2) -> void:
 		return
 	if nearest_index == puzzle_step and kind == puzzle_step:
 		puzzle_step += 1
+		_update_objective()
 		if puzzle_step >= 3:
 			hud.show_message("Три голоса совпали. В камне что-то щёлкнуло. Ритм восстановлен.", 5.0)
 		else:
@@ -330,6 +336,20 @@ func _interact() -> void:
 		queue_redraw()
 		return
 	hud.show_message("Пальцы находят только холодный камень.", 2.0)
+
+func _update_objective() -> void:
+	if not is_instance_valid(hud):
+		return
+	if chapter_complete:
+		hud.set_objective("ЦЕЛЬ  ·  Глава I завершена. Путь в Город Теней открыт.")
+	elif not flower_found and puzzle_step < 3:
+		hud.set_objective("ЦЕЛЬ  ·  Найди три резонатора и повтори ритм: короткий → средний → долгий.")
+	elif not flower_found:
+		hud.set_objective("ЦЕЛЬ  ·  Найди засушенный цветок у правой стены.")
+	elif puzzle_step < 3:
+		hud.set_objective("ЦЕЛЬ  ·  Верни трём резонаторам правильный ритм.")
+	else:
+		hud.set_objective("ЦЕЛЬ  ·  Подойди к запечатанным воротам и нажми «Взаимодействие».")
 
 func _save_progress() -> void:
 	SAVE_SCRIPT.write_progress({
