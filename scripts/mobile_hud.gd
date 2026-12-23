@@ -8,6 +8,7 @@ var focus_label: Label
 var hearing_label: Label
 var health_label: Label
 var message_label: Label
+var objective_label: Label
 var _message_timer := 0.0
 
 func _ready() -> void:
@@ -25,6 +26,10 @@ func update_status(energy: float, focus: float, hearing: float, health: float) -
 	hearing_label.text = "СЛУХ  %02d%%" % roundi(hearing)
 	health_label.text = "ЦЕЛОСТНОСТЬ  %02d%%" % roundi(health)
 
+func set_objective(value: String) -> void:
+	if is_instance_valid(objective_label):
+		objective_label.text = value
+
 func show_message(value: String, seconds := 3.5) -> void:
 	message_label.text = value
 	_message_timer = seconds
@@ -39,6 +44,11 @@ func _build_ui() -> void:
 	top.size = Vector2(390, 142)
 	_style_panel(top)
 	root.add_child(top)
+	objective_label = _make_label("ЦЕЛЬ  ·  Найди три резонатора.", 13, Color("#c7b6cd"))
+	objective_label.position = Vector2(34, 174)
+	objective_label.size = Vector2(650, 42)
+	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(objective_label)
 	var stats := VBoxContainer.new()
 	stats.add_theme_constant_override("separation", 6)
 	top.add_child(stats)
