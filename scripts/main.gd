@@ -128,10 +128,6 @@ func _add_key_action(action: String, key: Key) -> void:
 	event.physical_keycode = key
 	InputMap.action_add_event(action, event)
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		_toggle_pause()
-
 func _process(delta: float) -> void:
 	world_time += delta
 	echo_reveal = maxf(0.0, echo_reveal - delta * 0.38)
