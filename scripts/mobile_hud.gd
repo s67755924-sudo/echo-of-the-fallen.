@@ -48,7 +48,6 @@ func _build_ui() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(root)
-	_build_pause_menu(root)
 	var pause_button := Button.new()
 	pause_button.text = "⚙"
 	pause_button.position = Vector2(630, 24)
@@ -99,6 +98,7 @@ func _build_ui() -> void:
 	_style_button(interact)
 	interact.pressed.connect(func(): interact_pressed.emit())
 	root.add_child(interact)
+	_build_pause_menu(root)
 
 func _build_pause_menu(root: Control) -> void:
 	pause_layer = Control.new()
