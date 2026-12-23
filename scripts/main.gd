@@ -7,6 +7,7 @@ const SAVE_SCRIPT = preload("res://scripts/save_manager.gd")
 const EchoPulse = preload("res://scripts/echo_pulse.gd")
 const STALKER_SCRIPT = preload("res://scripts/shadow_stalker.gd")
 const BACKGROUND_TEXTURE = preload("res://assets/chapter_01_sanctuary.svg")
+const TITLE_SCRIPT = preload("res://scripts/title_screen.gd")
 
 const FLOWER_POSITION := Vector2(525, 735)
 const GATE_POSITION := Vector2(360, 250)
@@ -16,6 +17,7 @@ var player: CharacterBody2D
 var pulse_layer: Node2D
 var hud: CanvasLayer
 var dialogue: CanvasLayer
+var title_screen: CanvasLayer
 var stalker
 var world_time := 0.0
 var flower_found := false
@@ -48,9 +50,30 @@ func _ready() -> void:
 	dialogue.finished.connect(_on_dialogue_finished)
 	_build_environment()
 	_load_progress()
+	player.controls_enabled = false
+	title_screen = TITLE_SCRIPT.new()
+	title_screen.has_save = not SAVE_SCRIPT.read_progress().is_empty()
+	add_child(title_screen)
+	title_screen.start_requested.connect(_on_start_requested)
 
+func _on_start_requested(new_game: bool) -> void:
+	if is_instance_valid(title_screen):
+		title_screen.queue_free()
+	if new_game:
+		if is_instance_valid(stalker):
+			stalker.queue_free()
+		stalker = null
+		flower_found = false
+		puzzle_step = 0
+		gate_open = false
+		chapter_complete = false
+		player.global_position = Vector2(360, 850)
+		SAVE_SCRIPT.erase()
 	if chapter_complete:
 		_show_dialogue("end")
+	elif flower_found:
+		player.controls_enabled = true
+		hud.show_message("Ты вернулся в зал. Цветок всё ещё хранит её голос.", 5.0)
 	else:
 		_show_dialogue("opening")
 
