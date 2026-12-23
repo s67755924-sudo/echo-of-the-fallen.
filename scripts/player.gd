@@ -9,12 +9,13 @@ var focus := 100.0
 var hearing := 0.0
 var _pulse_cooldown := 0.0
 var _recovery_clock := 0.0
+var _breath := 0.0
 
 func _ready() -> void:
-	queue_redraw()
 	status_changed.emit(energy, focus, hearing)
 
 func _physics_process(delta: float) -> void:
+	_breath += delta
 	_pulse_cooldown = maxf(0.0, _pulse_cooldown - delta)
 	_recovery_clock += delta
 	if _recovery_clock >= 1.0:
@@ -26,6 +27,9 @@ func _physics_process(delta: float) -> void:
 	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	velocity = direction * move_speed
 	move_and_slide()
+	position.x = clampf(position.x, 70.0, 650.0)
+	position.y = clampf(position.y, 350.0, 1080.0)
+	queue_redraw()
 	if Input.is_action_just_pressed("echo_short"):
 		request_echo(0)
 	elif Input.is_action_just_pressed("echo_medium"):
@@ -34,7 +38,7 @@ func _physics_process(delta: float) -> void:
 		request_echo(2)
 
 func request_echo(kind: int) -> void:
-	if _pulse_cooldown > 0.0:
+	if kind < 0 or kind > 2 or _pulse_cooldown > 0.0:
 		return
 	var costs := [4.0, 10.0, 20.0]
 	if energy < costs[kind]:
@@ -47,7 +51,30 @@ func request_echo(kind: int) -> void:
 	echo_requested.emit(kind, global_position)
 
 func _draw() -> void:
-	# Temporary silhouette; production character art will replace this primitive.
-	draw_circle(Vector2.ZERO, 15.0, Color("#d0c6d6"))
-	draw_circle(Vector2(0, -18), 9.0, Color("#aaa0b5"))
-	draw_arc(Vector2.ZERO, 22.0, 0.1, PI - 0.1, 24, Color("#766b83"), 2.0)
+	var breath := sin(_breath * 1.8) * 1.5
+	# Ragged, folded wings.
+	var left_wing := PackedVector2Array([
+		Vector2(-5, -12), Vector2(-30, -23), Vector2(-47, -13),
+		Vector2(-35, -7), Vector2(-49, 1), Vector2(-25, 4), Vector2(-8, 7)
+	])
+	var right_wing := PackedVector2Array([
+		Vector2(5, -12), Vector2(30, -23), Vector2(47, -13),
+		Vector2(35, -7), Vector2(49, 1), Vector2(25, 4), Vector2(8, 7)
+	])
+	draw_colored_polygon(left_wing, Color("#39313f"))
+	draw_colored_polygon(right_wing, Color("#39313f"))
+	draw_line(Vector2(-28, -15), Vector2(-11, 1), Color("#74677a"), 1.5)
+	draw_line(Vector2(28, -15), Vector2(11, 1), Color("#74677a"), 1.5)
+	# Torn cloak and narrow body.
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(-9, -9 + breath), Vector2(9, -9 + breath),
+		Vector2(16, 29), Vector2(4, 23), Vector2(-3, 32), Vector2(-16, 24)
+	]), Color("#17131d"))
+	draw_circle(Vector2(0, -20 + breath), 10, Color("#c9c0cc"))
+	draw_arc(Vector2(0, -20 + breath), 10, 0.15, PI - 0.15, 24, Color("#70677a"), 2.0)
+	# Blindfold.
+	draw_line(Vector2(-9, -21 + breath), Vector2(9, -21 + breath), Color("#29232f"), 4.0)
+	# Broken halo.
+	draw_arc(Vector2(0, -38 + breath), 13, PI + 0.2, TAU - 0.25, 32,
+		Color("#aa916b", 0.75), 2.0)
+	draw_line(Vector2(-12, -38 + breath), Vector2(-15, -42 + breath), Color("#aa916b"), 2.0)
