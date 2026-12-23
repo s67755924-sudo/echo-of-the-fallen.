@@ -1,5 +1,7 @@
 extends Node2D
 
+const STALKER_ART = preload("res://assets/shadow_stalker.svg")
+
 signal player_caught
 
 var target: Node2D
@@ -54,19 +56,14 @@ func react_to_echo(kind: int, origin: Vector2) -> void:
 			_reveal_timer = 4.0
 
 func _draw() -> void:
-	var alpha := 0.88 if revealed else 0.24
+	var alpha := 0.9 if revealed else 0.24
 	var sway := sin(_phase * 2.1) * 5.0
-	var ink := Color(0.015, 0.008, 0.025, alpha)
-	var edge := Color(0.35, 0.12, 0.24, alpha * 0.85)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-12 + sway, -42), Vector2(12 + sway, -42),
-		Vector2(20, -8), Vector2(13, 15), Vector2(25, 55),
-		Vector2(7, 42), Vector2(0, 67), Vector2(-8, 42),
-		Vector2(-26, 58), Vector2(-15, 12), Vector2(-22, -8)
-	]), ink)
-	draw_arc(Vector2(sway, -39), 13, PI, TAU, 24, edge, 2.0)
-	draw_line(Vector2(-16, -5), Vector2(-29, 34), edge, 3.0)
-	draw_line(Vector2(16, -5), Vector2(29, 34), edge, 3.0)
+	draw_texture_rect(STALKER_ART, Rect2(-72.0 + sway, -75.0, 144.0, 192.0),
+		false, Color(1.0, 1.0, 1.0, alpha))
 	if revealed:
-		draw_circle(Vector2(-5 + sway, -40), 2.0, Color("#c66a83"))
-		draw_circle(Vector2(5 + sway, -40), 2.0, Color("#c66a83"))
+		draw_circle(Vector2(-9.0 + sway, -21.0), 5.0, Color(0.65, 0.08, 0.2, 0.38))
+		draw_circle(Vector2(14.0 + sway, -21.0), 5.0, Color(0.65, 0.08, 0.2, 0.38))
+		draw_circle(Vector2(-9.0 + sway, -21.0), 2.0, Color("#f0a0ad"))
+		draw_circle(Vector2(14.0 + sway, -21.0), 2.0, Color("#f0a0ad"))
+	if _stun_timer > 0.0:
+		draw_arc(Vector2(sway, -78), 22.0, 0.1, PI - 0.1, 24, Color("#a8d9e8", 0.8), 2.0)
