@@ -3,15 +3,16 @@ extends Node2D
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const HUD_SCRIPT := preload("res://scripts/mobile_hud.gd")
 const EchoPulse = preload("res://scripts/echo_pulse.gd")
+const STALKER_SCRIPT = preload("res://scripts/shadow_stalker.gd")
 
 var player: CharacterBody2D
 var pulse_layer: Node2D
 var hud: CanvasLayer
+var stalker: Node2D
 var world_time := 0.0
 var flower_found := false
 var gate_open := false
 var echo_reveal := 0.0
-var intro_step := 0
 
 const FLOWER_POSITION := Vector2(525, 735)
 const GATE_POSITION := Vector2(360, 250)
@@ -63,7 +64,6 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	# Hand-built, layered ruin blockout; the final painted assets will replace these shapes.
 	draw_rect(Rect2(24, 150, 672, 1000), Color("#100d17"), true)
 	draw_rect(Rect2(43, 168, 634, 965), Color("#17121d"), false, 4.0)
 	for i in range(7):
@@ -71,18 +71,15 @@ func _draw() -> void:
 		var sway := sin(world_time * 0.22 + i * 1.7) * 5.0
 		draw_line(Vector2(62 + sway, y), Vector2(658 - sway, y + sin(i) * 9.0),
 			Color(0.42, 0.34, 0.47, 0.12), 2.0)
-	# Broken columns and deep recesses.
 	for x in [92.0, 620.0]:
 		draw_rect(Rect2(x - 15, 195, 30, 790), Color("#211a29"), true)
 		draw_line(Vector2(x - 8, 205), Vector2(x - 8, 970), Color("#51415a"), 2.0)
 		for y in range(280, 950, 150):
 			draw_line(Vector2(x - 15, y), Vector2(x + 13, y - 8), Color("#08070d"), 4.0)
-	# Cracked floor slabs.
 	for i in range(11):
 		var x := 58.0 + i * 59.0
 		draw_line(Vector2(x, 1095), Vector2(x + 24 + sin(i) * 9, 1128),
 			Color("#55475b"), 2.0)
-	# The sealed gate.
 	var gate_color := Color("#b49b69", 0.75) if gate_open else Color("#5d4b68", 0.8)
 	draw_rect(Rect2(268, 176, 184, 145), Color("#08070d"), true)
 	draw_arc(Vector2(360, 245), 92, PI, TAU, 48, gate_color, 5.0)
@@ -95,7 +92,6 @@ func _draw() -> void:
 	else:
 		draw_circle(Vector2(360, 245), 44 + sin(world_time * 2.0) * 4.0,
 			Color(0.77, 0.63, 0.38, 0.12))
-	# Memory flower, dim until discovered by touch.
 	if not flower_found:
 		var glow := 0.12 + echo_reveal * 0.48
 		draw_circle(FLOWER_POSITION, 27, Color(0.84, 0.72, 0.48, glow))
@@ -104,7 +100,6 @@ func _draw() -> void:
 			var petal := FLOWER_POSITION + Vector2(cos(angle), sin(angle)) * 12.0
 			draw_circle(petal, 7.0, Color("#c9b8d5", 0.35 + glow))
 		draw_circle(FLOWER_POSITION, 4.0, Color("#e8d5a0"))
-	# Hidden wall etchings shimmer only after an echo.
 	if echo_reveal > 0.0:
 		for i in range(4):
 			var px := 170.0 + i * 120.0
@@ -131,6 +126,8 @@ func _on_echo_requested(kind: int, origin: Vector2) -> void:
 	pulse_layer.add_child(pulse)
 	pulse.launch(origin, kind)
 	echo_reveal = [0.65, 1.5, 2.8][kind]
+	if is_instance_valid(stalker) and stalker.active:
+		stalker.react_to_echo(kind, origin)
 	var lines := [
 		"Короткий импульс. Камень отвечает шёпотом.",
 		"Эхо уходит дальше. На стенах проступают знаки.",
@@ -141,16 +138,31 @@ func _on_echo_requested(kind: int, origin: Vector2) -> void:
 func _on_hud_echo(kind: int) -> void:
 	player.request_echo(kind)
 
+func _wake_stalker() -> void:
+	if is_instance_valid(stalker):
+		return
+	stalker = Node2D.new()
+	stalker.set_script(STALKER_SCRIPT)
+	stalker.position = Vector2(360, 360)
+	stalker.target = player
+	add_child(stalker)
+	stalker.player_caught.connect(_on_player_caught)
+	hud.show_message("За спиной скребёт камень. Ты здесь не один.", 5.0)
+
+func _on_player_caught() -> void:
+	hud.show_message("Оно коснулось тебя. Тьма отступает, но ненадолго.", 3.0)
+
 func _interact() -> void:
 	if not is_instance_valid(player):
 		return
 	if not flower_found and player.global_position.distance_to(FLOWER_POSITION) < 100.0:
 		flower_found = true
-		hud.show_message("Засушенный цветок. Её любимый. Память возвращается: «Не дай мне исчезнуть».", 6.0)
+		_wake_stalker()
+		hud.show_message("Засушенный цветок. Её любимый. «Не дай мне исчезнуть». За спиной что-то шевельнулось.", 6.0)
 		queue_redraw()
 		return
 	if player.global_position.distance_to(GATE_POSITION) < 125.0:
-		if flower_found:
+		if flower_found and player.health > 0.0:
 			gate_open = true
 			hud.show_message("Камень размыкается. За ним город дышит, словно спящий зверь. Глава I завершена.", 7.0)
 		else:
