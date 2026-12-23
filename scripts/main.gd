@@ -8,7 +8,7 @@ const STALKER_SCRIPT = preload("res://scripts/shadow_stalker.gd")
 var player: CharacterBody2D
 var pulse_layer: Node2D
 var hud: CanvasLayer
-var stalker: Node2D
+var stalker
 var world_time := 0.0
 var flower_found := false
 var gate_open := false
@@ -162,7 +162,7 @@ func _interact() -> void:
 		queue_redraw()
 		return
 	if player.global_position.distance_to(GATE_POSITION) < 125.0:
-		if flower_found and player.health > 0.0:
+		if flower_found and float(player.get("health")) > 0.0:
 			gate_open = true
 			hud.show_message("Камень размыкается. За ним город дышит, словно спящий зверь. Глава I завершена.", 7.0)
 		else:
