@@ -6,6 +6,7 @@ const DIALOGUE_SCRIPT := preload("res://scripts/dialogue_box.gd")
 const SAVE_SCRIPT = preload("res://scripts/save_manager.gd")
 const EchoPulse = preload("res://scripts/echo_pulse.gd")
 const STALKER_SCRIPT = preload("res://scripts/shadow_stalker.gd")
+const BACKGROUND_TEXTURE = preload("res://assets/chapter_01_sanctuary.svg")
 
 const FLOWER_POSITION := Vector2(525, 735)
 const GATE_POSITION := Vector2(360, 250)
@@ -82,61 +83,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	# Deep layers of the ruined sanctuary.
-	draw_rect(Rect2(0, 0, 720, 1280), Color("#08070d"), true)
-	draw_rect(Rect2(18, 142, 684, 1018), Color("#0d0a13"), true)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(35, 820), Vector2(685, 820), Vector2(720, 1160), Vector2(0, 1160)
-	]), Color("#17121d"))
+	draw_texture_rect(BACKGROUND_TEXTURE, Rect2(0, 0, 720, 1280), false)
 
-	# Cold light falling through the broken rose window.
-	for ring in range(7):
-		draw_circle(Vector2(360, 320), 150.0 - ring * 17.0,
-			Color(0.53, 0.43, 0.63, 0.025))
-	_draw_arch(Vector2(360, 330), 174, 245, Color("#51445a"))
-	draw_circle(Vector2(360, 278), 58, Color(0.72, 0.65, 0.77, 0.08))
-	draw_circle(Vector2(360, 278), 39, Color(0.72, 0.65, 0.77, 0.10))
-	for i in range(12):
-		var angle := TAU * float(i) / 12.0
-		var end := Vector2(360, 278) + Vector2(cos(angle), sin(angle)) * 55.0
-		draw_line(Vector2(360, 278), end, Color("#62556b"), 2.0)
-
-	# Side pillars, carved capitals and broken stonework.
-	for x in [68.0, 652.0]:
-		draw_rect(Rect2(x - 24, 250, 48, 710), Color("#211a29"), true)
-		draw_rect(Rect2(x - 31, 245, 62, 18), Color("#514257"), true)
-		draw_rect(Rect2(x - 28, 950, 56, 22), Color("#392e40"), true)
-		draw_line(Vector2(x - 12, 275), Vector2(x - 12, 930), Color("#59485f", 0.5), 3.0)
-		for k in range(5):
-			var yy := 330.0 + k * 125.0
-			draw_line(Vector2(x - 22, yy), Vector2(x + 19, yy - 15), Color("#0b0910"), 4.0)
-			draw_line(Vector2(x + 8, yy + 14), Vector2(x + 23, yy + 2), Color("#78647a", 0.35), 1.5)
-
-	# Narrow lancet windows and distant silhouettes.
-	for wx in [145.0, 575.0]:
-		_draw_arch(Vector2(wx, 500), 42, 170, Color("#34283d"))
-		draw_rect(Rect2(wx - 31, 500, 62, 160), Color("#0a0810"), true)
-		draw_line(Vector2(wx, 500), Vector2(wx, 655), Color("#594762"), 3.0)
-		draw_line(Vector2(wx - 30, 580), Vector2(wx + 30, 580), Color("#594762"), 2.0)
-		for j in range(3):
-			draw_line(Vector2(wx - 24 + j * 24, 510), Vector2(wx - 24 + j * 24, 650),
-				Color("#382b40"), 1.5)
-
-	# Cracked floor slabs and scattered rubble.
-	for i in range(13):
-		var x := 38.0 + i * 53.0
-		var y := 1010.0 + sin(i * 2.1) * 24.0
-		draw_line(Vector2(x, y), Vector2(x + 25 + sin(i) * 8, y + 34), Color("#55475b", 0.55), 2.0)
-		draw_line(Vector2(x + 25, y + 34), Vector2(x + 39, y + 29), Color("#55475b", 0.35), 1.5)
-	for i in range(17):
-		var rx := fposmod(float(i) * 79.0 + 31.0, 650.0) + 35.0
-		var ry := 940.0 + fposmod(float(i) * 43.0, 170.0)
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(rx - 10, ry + 5), Vector2(rx - 3, ry - 8),
-			Vector2(rx + 12, ry - 4), Vector2(rx + 16, ry + 8)
-		]), Color("#29212f"))
-
-	# The sealed gate.
+	# The sealed threshold is painted over the rose window.
 	var gate_color := Color("#c6a978", 0.9) if gate_open else Color("#67566e", 0.95)
 	_draw_arch(Vector2(360, 330), 112, 165, gate_color)
 	draw_rect(Rect2(268, 244, 184, 90), Color("#0a0810"), true)
@@ -152,11 +101,9 @@ func _draw() -> void:
 			draw_arc(Vector2(360, 292), 30.0 + ring * 13.0, PI, TAU, 48,
 				Color(0.88, 0.73, 0.48, 0.22 - ring * 0.035), 3.0)
 
-	# Three resonators, each with a distinct echo response.
 	for i in range(RESONATORS.size()):
 		_draw_resonator(RESONATORS[i], i, i < puzzle_step)
 
-	# The flower is a small, warm memory in the cold room.
 	if not flower_found:
 		var glow := 0.12 + echo_reveal * 0.42
 		for ring in range(4):
@@ -170,18 +117,28 @@ func _draw() -> void:
 			draw_circle(petal, 7.0, Color(0.79, 0.72, 0.84, 0.75 + glow * 0.2))
 		draw_circle(FLOWER_POSITION, 4.0, Color("#ead5a0"))
 
-	# A restrained veil of drifting dust and echo traces.
 	for i in range(24):
 		var dx := fposmod(float(i) * 97.0 + world_time * (3.0 + float(i % 3)), 660.0) + 30.0
 		var dy := 300.0 + fposmod(float(i) * 61.0 + sin(world_time + i) * 14.0, 720.0)
-		draw_circle(Vector2(dx, dy), 1.0 + float(i % 2), Color("#b4a2bb", 0.14))
+		draw_circle(Vector2(dx, dy), 1.0 + float(i % 2), Color("#d5c6db", 0.14))
 	if echo_reveal > 0.0:
 		for i in range(5):
 			var px := 140.0 + i * 110.0
 			draw_arc(Vector2(px, 510), 20 + i * 4, 0.1, 2.9, 28,
 				Color(0.62, 0.82, 0.9, echo_reveal * 0.45), 2.0)
 
-	draw_rect(Rect2(18, 142, 684, 1018), Color("#7d6a82", 0.5), false, 2.0)
+func _draw_resonator(pos: Vector2, index: int, activated: bool) -> void:
+	var colors := [Color("#a8d9e8"), Color("#c7b1d5"), Color("#d5b77f")]
+	var tint: Color = colors[index]
+	var pulse := sin(world_time * 1.7 + index) * 2.0
+	var glow := 0.14 if not activated else 0.42
+	draw_circle(pos, 24.0 + pulse, Color(tint.r, tint.g, tint.b, glow * 0.16))
+	draw_arc(pos, 16.0 + pulse, 0, TAU, 32, Color(tint.r, tint.g, tint.b, 0.8), 2.0)
+	draw_circle(pos, 5.0, Color(tint.r, tint.g, tint.b, 0.85 if activated else 0.4))
+	draw_line(pos + Vector2(0, -17), pos + Vector2(0, 17), Color("#b7a8be", 0.5), 1.5)
+	draw_line(pos + Vector2(-14, 0), pos + Vector2(14, 0), Color("#b7a8be", 0.5), 1.5)
+	if activated:
+		draw_arc(pos, 31.0, PI, TAU, 32, Color(tint.r, tint.g, tint.b, 0.7), 2.0)
 
 func _draw_arch(center: Vector2, width: float, height: float, color: Color) -> void:
 	var base := center.y + height * 0.5
