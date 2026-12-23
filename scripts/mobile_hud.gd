@@ -2,6 +2,9 @@ extends CanvasLayer
 
 signal echo_pressed(kind: int)
 signal interact_pressed
+signal pause_requested
+signal resume_requested
+signal restart_requested
 
 var energy_label: Label
 var focus_label: Label
@@ -9,6 +12,7 @@ var hearing_label: Label
 var health_label: Label
 var message_label: Label
 var objective_label: Label
+var pause_layer: Control
 var _message_timer := 0.0
 
 func _ready() -> void:
@@ -39,6 +43,15 @@ func _build_ui() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(root)
+	_build_pause_menu(root)
+	var pause_button := Button.new()
+	pause_button.text = "⚙"
+	pause_button.position = Vector2(630, 24)
+	pause_button.size = Vector2(64, 58)
+	pause_button.add_theme_font_size_override("font_size", 26)
+	_style_button(pause_button)
+	pause_button.pressed.connect(func(): pause_requested.emit())
+	root.add_child(pause_button)
 	var top := PanelContainer.new()
 	top.position = Vector2(24, 22)
 	top.size = Vector2(390, 142)
@@ -81,6 +94,48 @@ func _build_ui() -> void:
 	_style_button(interact)
 	interact.pressed.connect(func(): interact_pressed.emit())
 	root.add_child(interact)
+
+func _build_pause_menu(root: Control) -> void:
+	pause_layer = Control.new()
+	pause_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pause_layer.visible = false
+	root.add_child(pause_layer)
+	var shade := ColorRect.new()
+	shade.color = Color(0.015, 0.01, 0.025, 0.82)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pause_layer.add_child(shade)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(115, 390)
+	panel.size = Vector2(490, 420)
+	_style_panel(panel)
+	pause_layer.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 20)
+	panel.add_child(column)
+	var heading := _make_label("ПАУЗА", 30, Color("#e0d1e4"))
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	var resume := Button.new()
+	resume.text = "ПРОДОЛЖИТЬ"
+	resume.custom_minimum_size = Vector2(0, 58)
+	_style_button(resume)
+	resume.pressed.connect(func(): resume_requested.emit())
+	column.add_child(resume)
+	var restart := Button.new()
+	restart.text = "НАЧАТЬ ГЛАВУ ЗАНОВО"
+	restart.custom_minimum_size = Vector2(0, 58)
+	_style_button(restart)
+	restart.pressed.connect(func(): restart_requested.emit())
+	column.add_child(restart)
+	var note := _make_label("Прогресс сохраняется после важных воспоминаний.", 13, Color("#a997b0"))
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(note)
+
+func show_pause() -> void:
+	pause_layer.visible = true
+
+func hide_pause() -> void:
+	pause_layer.visible = false
 
 func _make_label(value: String, size: int, color: Color) -> Label:
 	var label := Label.new()
