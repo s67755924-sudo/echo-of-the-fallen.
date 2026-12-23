@@ -6,6 +6,7 @@ signal interact_pressed
 var energy_label: Label
 var focus_label: Label
 var hearing_label: Label
+var health_label: Label
 var message_label: Label
 var _message_timer := 0.0
 
@@ -18,10 +19,11 @@ func _process(delta: float) -> void:
 		if _message_timer <= 0.0:
 			message_label.text = "Слушай тишину. Она тоже что-то помнит."
 
-func update_status(energy: float, focus: float, hearing: float) -> void:
+func update_status(energy: float, focus: float, hearing: float, health: float) -> void:
 	energy_label.text = "ЭНЕРГИЯ  %02d%%" % roundi(energy)
 	focus_label.text = "ФОКУС  %02d%%" % roundi(focus)
 	hearing_label.text = "СЛУХ  %02d%%" % roundi(hearing)
+	health_label.text = "ЦЕЛОСТНОСТЬ  %02d%%" % roundi(health)
 
 func show_message(value: String, seconds := 3.5) -> void:
 	message_label.text = value
@@ -34,18 +36,20 @@ func _build_ui() -> void:
 	add_child(root)
 	var top := PanelContainer.new()
 	top.position = Vector2(24, 22)
-	top.size = Vector2(390, 118)
+	top.size = Vector2(390, 142)
 	_style_panel(top)
 	root.add_child(top)
 	var stats := VBoxContainer.new()
-	stats.add_theme_constant_override("separation", 7)
+	stats.add_theme_constant_override("separation", 6)
 	top.add_child(stats)
-	energy_label = _make_label("ЭНЕРГИЯ  100%", 17, Color("#e8d9ef"))
+	energy_label = _make_label("ЭНЕРГИЯ  100%", 16, Color("#e8d9ef"))
 	focus_label = _make_label("ФОКУС  100%", 15, Color("#bca8d2"))
 	hearing_label = _make_label("СЛУХ  000%", 15, Color("#a9d8e6"))
+	health_label = _make_label("ЦЕЛОСТНОСТЬ  100%", 15, Color("#d99b9b"))
 	stats.add_child(energy_label)
 	stats.add_child(focus_label)
 	stats.add_child(hearing_label)
+	stats.add_child(health_label)
 	message_label = _make_label("Слушай тишину. Она тоже что-то помнит.", 16, Color("#e5dbe8"))
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message_label.position = Vector2(30, 1000)
