@@ -2,20 +2,27 @@ extends Node2D
 
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const HUD_SCRIPT := preload("res://scripts/mobile_hud.gd")
+const DIALOGUE_SCRIPT := preload("res://scripts/dialogue_box.gd")
+const SAVE_SCRIPT = preload("res://scripts/save_manager.gd")
 const EchoPulse = preload("res://scripts/echo_pulse.gd")
 const STALKER_SCRIPT = preload("res://scripts/shadow_stalker.gd")
+
+const FLOWER_POSITION := Vector2(525, 735)
+const GATE_POSITION := Vector2(360, 250)
+const RESONATORS := [Vector2(180, 600), Vector2(360, 500), Vector2(540, 600)]
 
 var player: CharacterBody2D
 var pulse_layer: Node2D
 var hud: CanvasLayer
+var dialogue: CanvasLayer
 var stalker
 var world_time := 0.0
 var flower_found := false
 var gate_open := false
 var echo_reveal := 0.0
-
-const FLOWER_POSITION := Vector2(525, 735)
-const GATE_POSITION := Vector2(360, 250)
+var puzzle_step := 0
+var chapter_complete := false
+var _dialogue_action := ""
 
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color("#08070d"))
@@ -23,17 +30,28 @@ func _ready() -> void:
 	pulse_layer = Node2D.new()
 	pulse_layer.name = "EchoPulses"
 	add_child(pulse_layer)
+
 	player = PLAYER_SCENE.instantiate()
 	player.position = Vector2(360, 850)
 	add_child(player)
 	player.echo_requested.connect(_on_echo_requested)
+
 	hud = HUD_SCRIPT.new()
 	add_child(hud)
 	hud.echo_pressed.connect(_on_hud_echo)
 	hud.interact_pressed.connect(_interact)
 	player.status_changed.connect(hud.update_status)
-	hud.show_message("Я всё ещё слышу тебя. Или это место научилось говорить твоим голосом?", 7.0)
+
+	dialogue = DIALOGUE_SCRIPT.new()
+	add_child(dialogue)
+	dialogue.finished.connect(_on_dialogue_finished)
 	_build_environment()
+	_load_progress()
+
+	if chapter_complete:
+		_show_dialogue("end")
+	else:
+		_show_dialogue("opening")
 
 func _configure_input() -> void:
 	_add_key_action("move_left", KEY_A)
@@ -59,84 +77,240 @@ func _add_key_action(action: String, key: Key) -> void:
 func _process(delta: float) -> void:
 	world_time += delta
 	echo_reveal = maxf(0.0, echo_reveal - delta * 0.38)
-	if Input.is_action_just_pressed("interact"):
+	if not dialogue.is_active() and Input.is_action_just_pressed("interact"):
 		_interact()
 	queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(24, 150, 672, 1000), Color("#100d17"), true)
-	draw_rect(Rect2(43, 168, 634, 965), Color("#17121d"), false, 4.0)
-	for i in range(7):
-		var y := 260.0 + i * 128.0
-		var sway := sin(world_time * 0.22 + i * 1.7) * 5.0
-		draw_line(Vector2(62 + sway, y), Vector2(658 - sway, y + sin(i) * 9.0),
-			Color(0.42, 0.34, 0.47, 0.12), 2.0)
-	for x in [92.0, 620.0]:
-		draw_rect(Rect2(x - 15, 195, 30, 790), Color("#211a29"), true)
-		draw_line(Vector2(x - 8, 205), Vector2(x - 8, 970), Color("#51415a"), 2.0)
-		for y in range(280, 950, 150):
-			draw_line(Vector2(x - 15, y), Vector2(x + 13, y - 8), Color("#08070d"), 4.0)
-	for i in range(11):
-		var x := 58.0 + i * 59.0
-		draw_line(Vector2(x, 1095), Vector2(x + 24 + sin(i) * 9, 1128),
-			Color("#55475b"), 2.0)
-	var gate_color := Color("#b49b69", 0.75) if gate_open else Color("#5d4b68", 0.8)
-	draw_rect(Rect2(268, 176, 184, 145), Color("#08070d"), true)
-	draw_arc(Vector2(360, 245), 92, PI, TAU, 48, gate_color, 5.0)
-	draw_line(Vector2(270, 245), Vector2(450, 245), gate_color, 3.0)
+	# Deep layers of the ruined sanctuary.
+	draw_rect(Rect2(0, 0, 720, 1280), Color("#08070d"), true)
+	draw_rect(Rect2(18, 142, 684, 1018), Color("#0d0a13"), true)
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(35, 820), Vector2(685, 820), Vector2(720, 1160), Vector2(0, 1160)
+	]), Color("#17121d"))
+
+	# Cold light falling through the broken rose window.
+	for ring in range(7):
+		draw_circle(Vector2(360, 320), 150.0 - ring * 17.0,
+			Color(0.53, 0.43, 0.63, 0.025))
+	_draw_arch(Vector2(360, 330), 174, 245, Color("#51445a"))
+	draw_circle(Vector2(360, 278), 58, Color(0.72, 0.65, 0.77, 0.08))
+	draw_circle(Vector2(360, 278), 39, Color(0.72, 0.65, 0.77, 0.10))
+	for i in range(12):
+		var angle := TAU * float(i) / 12.0
+		var end := Vector2(360, 278) + Vector2(cos(angle), sin(angle)) * 55.0
+		draw_line(Vector2(360, 278), end, Color("#62556b"), 2.0)
+
+	# Side pillars, carved capitals and broken stonework.
+	for x in [68.0, 652.0]:
+		draw_rect(Rect2(x - 24, 250, 48, 710), Color("#211a29"), true)
+		draw_rect(Rect2(x - 31, 245, 62, 18), Color("#514257"), true)
+		draw_rect(Rect2(x - 28, 950, 56, 22), Color("#392e40"), true)
+		draw_line(Vector2(x - 12, 275), Vector2(x - 12, 930), Color("#59485f", 0.5), 3.0)
+		for k in range(5):
+			var yy := 330.0 + k * 125.0
+			draw_line(Vector2(x - 22, yy), Vector2(x + 19, yy - 15), Color("#0b0910"), 4.0)
+			draw_line(Vector2(x + 8, yy + 14), Vector2(x + 23, yy + 2), Color("#78647a", 0.35), 1.5)
+
+	# Narrow lancet windows and distant silhouettes.
+	for wx in [145.0, 575.0]:
+		_draw_arch(Vector2(wx, 500), 42, 170, Color("#34283d"))
+		draw_rect(Rect2(wx - 31, 500, 62, 160), Color("#0a0810"), true)
+		draw_line(Vector2(wx, 500), Vector2(wx, 655), Color("#594762"), 3.0)
+		draw_line(Vector2(wx - 30, 580), Vector2(wx + 30, 580), Color("#594762"), 2.0)
+		for j in range(3):
+			draw_line(Vector2(wx - 24 + j * 24, 510), Vector2(wx - 24 + j * 24, 650),
+				Color("#382b40"), 1.5)
+
+	# Cracked floor slabs and scattered rubble.
+	for i in range(13):
+		var x := 38.0 + i * 53.0
+		var y := 1010.0 + sin(i * 2.1) * 24.0
+		draw_line(Vector2(x, y), Vector2(x + 25 + sin(i) * 8, y + 34), Color("#55475b", 0.55), 2.0)
+		draw_line(Vector2(x + 25, y + 34), Vector2(x + 39, y + 29), Color("#55475b", 0.35), 1.5)
+	for i in range(17):
+		var rx := fposmod(float(i) * 79.0 + 31.0, 650.0) + 35.0
+		var ry := 940.0 + fposmod(float(i) * 43.0, 170.0)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(rx - 10, ry + 5), Vector2(rx - 3, ry - 8),
+			Vector2(rx + 12, ry - 4), Vector2(rx + 16, ry + 8)
+		]), Color("#29212f"))
+
+	# The sealed gate.
+	var gate_color := Color("#c6a978", 0.9) if gate_open else Color("#67566e", 0.95)
+	_draw_arch(Vector2(360, 330), 112, 165, gate_color)
+	draw_rect(Rect2(268, 244, 184, 90), Color("#0a0810"), true)
 	if not gate_open:
-		draw_line(Vector2(360, 175), Vector2(360, 318), Color("#34283d"), 8.0)
+		draw_line(Vector2(278, 245), Vector2(278, 328), Color("#4b3b52"), 5.0)
+		draw_line(Vector2(442, 245), Vector2(442, 328), Color("#4b3b52"), 5.0)
 		for i in range(5):
-			draw_line(Vector2(285 + i * 37, 260), Vector2(285 + i * 37, 314),
-				Color("#403347"), 3.0)
+			var gx := 292.0 + i * 34.0
+			draw_line(Vector2(gx, 250), Vector2(gx, 326), Color("#382b40"), 4.0)
+		draw_line(Vector2(272, 293), Vector2(448, 293), Color("#382b40"), 4.0)
 	else:
-		draw_circle(Vector2(360, 245), 44 + sin(world_time * 2.0) * 4.0,
-			Color(0.77, 0.63, 0.38, 0.12))
+		for ring in range(5):
+			draw_arc(Vector2(360, 292), 30.0 + ring * 13.0, PI, TAU, 48,
+				Color(0.88, 0.73, 0.48, 0.22 - ring * 0.035), 3.0)
+
+	# Three resonators, each with a distinct echo response.
+	for i in range(RESONATORS.size()):
+		_draw_resonator(RESONATORS[i], i, i < puzzle_step)
+
+	# The flower is a small, warm memory in the cold room.
 	if not flower_found:
-		var glow := 0.12 + echo_reveal * 0.48
-		draw_circle(FLOWER_POSITION, 27, Color(0.84, 0.72, 0.48, glow))
+		var glow := 0.12 + echo_reveal * 0.42
+		for ring in range(4):
+			draw_circle(FLOWER_POSITION, 25.0 + ring * 11.0,
+				Color(0.85, 0.69, 0.45, glow * (0.18 - ring * 0.03)))
+		draw_line(FLOWER_POSITION + Vector2(0, 8), FLOWER_POSITION + Vector2(0, 34),
+			Color("#7e916e"), 3.0)
 		for i in range(6):
 			var angle := TAU * float(i) / 6.0
 			var petal := FLOWER_POSITION + Vector2(cos(angle), sin(angle)) * 12.0
-			draw_circle(petal, 7.0, Color("#c9b8d5", 0.35 + glow))
-		draw_circle(FLOWER_POSITION, 4.0, Color("#e8d5a0"))
+			draw_ellipse(petal, Vector2(7, 11), Color("#c9b8d5", 0.75 + glow * 0.2))
+		draw_circle(FLOWER_POSITION, 4.0, Color("#ead5a0"))
+
+	# A restrained veil of drifting dust and echo traces.
+	for i in range(24):
+		var dx := fposmod(float(i) * 97.0 + world_time * (3.0 + float(i % 3)), 660.0) + 30.0
+		var dy := 300.0 + fposmod(float(i) * 61.0 + sin(world_time + i) * 14.0, 720.0)
+		draw_circle(Vector2(dx, dy), 1.0 + float(i % 2), Color("#b4a2bb", 0.14))
 	if echo_reveal > 0.0:
-		for i in range(4):
-			var px := 170.0 + i * 120.0
-			draw_arc(Vector2(px, 500), 18 + i * 3, 0.2, 2.8,
-				20, Color(0.62, 0.82, 0.9, echo_reveal * 0.8), 2.0)
-	draw_line(Vector2(43, 1133), Vector2(677, 1133), Color("#68566d"), 3.0)
+		for i in range(5):
+			var px := 140.0 + i * 110.0
+			draw_arc(Vector2(px, 510), 20 + i * 4, 0.1, 2.9, 28,
+				Color(0.62, 0.82, 0.9, echo_reveal * 0.45), 2.0)
+
+	draw_rect(Rect2(18, 142, 684, 1018), Color("#7d6a82", 0.5), false, 2.0)
+
+func _draw_arch(center: Vector2, width: float, height: float, color: Color) -> void:
+	var base := center.y + height * 0.5
+	var top := center.y - height * 0.5
+	draw_line(Vector2(center.x - width * 0.5, base), Vector2(center.x - width * 0.5, top + width * 0.5), color, 5.0)
+	draw_line(Vector2(center.x + width * 0.5, base), Vector2(center.x + width * 0.5, top + width * 0.5), color, 5.0)
+	draw_arc(Vector2(center.x, top + width * 0.5), width * 0.5, PI, TAU, 48, color, 5.0)
+	draw_line(Vector2(center.x - width * 0.5 - 8, base), Vector2(center.x + width * 0.5 + 8, base), color, 5.0)
+
+func _draw_resonator(pos: Vector2, index: int, activated: bool) -> void:
+	var colors := [Color("#a8d9e8"), Color("#c7b1d5"), Color("#d5b77f")]
+	var tint: Color = colors[index]
+	var pulse := sin(world_time * 1.7 + index) * 2.0
+	var glow := 0.14 if not activated else 0.42
+	draw_circle(pos, 24.0 + pulse, Color(tint, glow * 0.16))
+	draw_arc(pos, 16.0 + pulse, 0, TAU, 32, Color(tint, 0.8), 2.0)
+	draw_circle(pos, 5.0, Color(tint, 0.85 if activated else 0.4))
+	draw_line(pos + Vector2(0, -17), pos + Vector2(0, 17), Color("#b7a8be", 0.5), 1.5)
+	draw_line(pos + Vector2(-14, 0), pos + Vector2(14, 0), Color("#b7a8be", 0.5), 1.5)
+	if activated:
+		draw_arc(pos, 31.0, PI, TAU, 32, Color(tint, 0.7), 2.0)
 
 func _build_environment() -> void:
 	var title := Label.new()
 	title.text = "THE QUIET BELOW"
 	title.position = Vector2(42, 82)
 	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", Color("#b8adbd"))
+	title.add_theme_color_override("font_color", Color("#c5b6ca"))
 	add_child(title)
 	var subtitle := Label.new()
 	subtitle.text = "ГЛАВА I · ПАДЕНИЕ"
 	subtitle.position = Vector2(44, 112)
 	subtitle.add_theme_font_size_override("font_size", 12)
-	subtitle.add_theme_color_override("font_color", Color("#766a80"))
+	subtitle.add_theme_color_override("font_color", Color("#8d7a93"))
 	add_child(subtitle)
+
+func _show_dialogue(action: String) -> void:
+	_dialogue_action = action
+	player.controls_enabled = false
+	var lines: Array = []
+	match action:
+		"opening":
+			lines = [
+				{"speaker": "ОН", "text": "Я всё ещё слышу тебя."},
+				{"speaker": "ОН", "text": "Или это место научилось говорить твоим голосом?"},
+				{"speaker": "ВОСПОМИНАНИЕ", "text": "Ты всегда путал эхо с ответом."},
+				{"speaker": "ОН", "text": "Тогда дай мне ошибиться ещё раз."},
+				{"speaker": "ОН", "text": "Три колокола хранят ритм этого места. Слушай, как долго умирает каждый звук."}
+			]
+		"flower":
+			lines = [
+				{"speaker": "ОН", "text": "Засушенный цветок. Ты прятала такие между страницами книг."},
+				{"speaker": "ВОСПОМИНАНИЕ", "text": "Если однажды забуду дорогу домой, напомни мне, чем пахнет весна."},
+				{"speaker": "ОН", "text": "Я помню. Я помню всё."},
+				{"speaker": "НЕЧТО ВО ТЬМЕ", "text": "Тогда почему ты не помнишь, как умер?"}
+			]
+		"gate":
+			lines = [
+				{"speaker": "ОН", "text": "Цветок. Три звука. И всё равно ворота не хотят отпускать меня."},
+				{"speaker": "ВОСПОМИНАНИЕ", "text": "Не ищи меня там, где кончается свет."},
+				{"speaker": "ОН", "text": "Я уже перешёл черту. Осталось узнать, что ждёт по ту сторону."}
+			]
+		"end":
+			lines = [
+				{"speaker": "ЭХО ПАДШЕГО", "text": "ГЛАВА I · ПАДЕНИЕ"},
+				{"speaker": "ЭХО ПАДШЕГО", "text": "Ты услышал первый зов, сохранил первую память и открыл дорогу в Город Теней."},
+				{"speaker": "ОН", "text": "Это только начало."}
+			]
+	dialogue.show_lines(lines)
+
+func _on_dialogue_finished() -> void:
+	match _dialogue_action:
+		"opening":
+			player.controls_enabled = true
+			hud.show_message("Найди три резонатора. Повтори их ритм: короткий, средний, долгий.", 7.0)
+		"flower":
+			flower_found = true
+			_wake_stalker()
+			_save_progress()
+		"gate":
+			gate_open = true
+			chapter_complete = true
+			_save_progress()
+			_show_dialogue("end")
+		"end":
+			player.controls_enabled = true
+			hud.show_message("ГЛАВА I ЗАВЕРШЕНА · Прогресс сохранён.", 8.0)
+		queue_redraw()
 
 func _on_echo_requested(kind: int, origin: Vector2) -> void:
 	var pulse = EchoPulse.new()
 	pulse_layer.add_child(pulse)
 	pulse.launch(origin, kind)
 	echo_reveal = [0.65, 1.5, 2.8][kind]
+	_test_resonator(kind, origin)
 	if is_instance_valid(stalker) and stalker.active:
 		stalker.react_to_echo(kind, origin)
 	var lines := [
-		"Короткий импульс. Камень отвечает шёпотом.",
-		"Эхо уходит дальше. На стенах проступают знаки.",
-		"Крик разрезает тишину. Где-то в темноте что-то услышало тебя."
+		"Короткий импульс. Камень отвечает сухим щелчком.",
+		"Среднее эхо раскрывает трещины в кладке.",
+		"Долгий крик уходит за стены. И кто-то отвечает издалека."
 	]
-	hud.show_message(lines[kind], 3.0)
+	hud.show_message(lines[kind], 2.8)
+
+func _test_resonator(kind: int, origin: Vector2) -> void:
+	var nearest_index := -1
+	var nearest_distance := 99999.0
+	for i in range(RESONATORS.size()):
+		var distance := origin.distance_to(RESONATORS[i])
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest_index = i
+	if nearest_distance > 92.0:
+		return
+	if nearest_index == puzzle_step and kind == puzzle_step:
+		puzzle_step += 1
+		if puzzle_step >= 3:
+			hud.show_message("Три голоса совпали. В камне что-то щёлкнуло. Ритм восстановлен.", 5.0)
+		else:
+			hud.show_message("Резонатор отозвался. Следующий звук должен быть глубже.", 3.0)
+		_save_progress()
+	else:
+		puzzle_step = 0
+		hud.show_message("Звук сорвался. Последовательность начнётся сначала.", 3.0)
+	queue_redraw()
 
 func _on_hud_echo(kind: int) -> void:
-	player.request_echo(kind)
+	if not dialogue.is_active() and player.controls_enabled:
+		player.request_echo(kind)
 
 func _wake_stalker() -> void:
 	if is_instance_valid(stalker):
@@ -150,23 +324,38 @@ func _wake_stalker() -> void:
 	hud.show_message("За спиной скребёт камень. Ты здесь не один.", 5.0)
 
 func _on_player_caught() -> void:
-	hud.show_message("Оно коснулось тебя. Тьма отступает, но ненадолго.", 3.0)
+	hud.show_message("Оно коснулось тебя. Тьма отступает, но оставляет холод под кожей.", 3.0)
 
 func _interact() -> void:
-	if not is_instance_valid(player):
+	if not is_instance_valid(player) or dialogue.is_active() or not player.controls_enabled:
 		return
 	if not flower_found and player.global_position.distance_to(FLOWER_POSITION) < 100.0:
-		flower_found = true
-		_wake_stalker()
-		hud.show_message("Засушенный цветок. Её любимый. «Не дай мне исчезнуть». За спиной что-то шевельнулось.", 6.0)
-		queue_redraw()
+		_show_dialogue("flower")
 		return
 	if player.global_position.distance_to(GATE_POSITION) < 125.0:
-		if flower_found and float(player.get("health")) > 0.0:
-			gate_open = true
-			hud.show_message("Камень размыкается. За ним город дышит, словно спящий зверь. Глава I завершена.", 7.0)
-		else:
-			hud.show_message("Ворота запечатаны. Здесь чего-то не хватает. Прислушайся к комнате.", 4.0)
+		if flower_found and puzzle_step >= 3 and float(player.get("health")) > 0.0:
+			_show_dialogue("gate")
+		elif not flower_found:
+			hud.show_message("Ворота хранят тепло воспоминания. Найди то, что она оставила.", 4.0)
+		elif puzzle_step < 3:
+			hud.show_message("Три резонатора всё ещё молчат. Верни им правильный ритм.", 4.0)
 		queue_redraw()
 		return
 	hud.show_message("Пальцы находят только холодный камень.", 2.0)
+
+func _save_progress() -> void:
+	SAVE_SCRIPT.write_progress({
+		"flower_found": flower_found,
+		"puzzle_step": puzzle_step,
+		"gate_open": gate_open,
+		"chapter_complete": chapter_complete
+	})
+
+func _load_progress() -> void:
+	var data: Dictionary = SAVE_SCRIPT.read_progress()
+	flower_found = bool(data.get("flower_found", false))
+	puzzle_step = clampi(int(data.get("puzzle_step", 0)), 0, 3)
+	gate_open = bool(data.get("gate_open", false))
+	chapter_complete = bool(data.get("chapter_complete", false))
+	if flower_found and not chapter_complete:
+		_wake_stalker()
