@@ -128,6 +128,10 @@ func _add_key_action(action: String, key: Key) -> void:
 	event.physical_keycode = key
 	InputMap.action_add_event(action, event)
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		_toggle_pause()
+
 func _process(delta: float) -> void:
 	world_time += delta
 	echo_reveal = maxf(0.0, echo_reveal - delta * 0.38)
@@ -308,6 +312,8 @@ func _test_resonator(kind: int, origin: Vector2) -> void:
 		_save_progress()
 	else:
 		puzzle_step = 0
+		_update_objective()
+		_save_progress()
 		hud.show_message("Звук сорвался. Последовательность начнётся сначала.", 3.0)
 	queue_redraw()
 
