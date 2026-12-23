@@ -167,7 +167,7 @@ func _draw() -> void:
 		for i in range(6):
 			var angle := TAU * float(i) / 6.0
 			var petal := FLOWER_POSITION + Vector2(cos(angle), sin(angle)) * 12.0
-			draw_ellipse(petal, Vector2(7, 11), Color("#c9b8d5", 0.75 + glow * 0.2))
+			draw_circle(petal, 7.0, Color(0.79, 0.72, 0.84, 0.75 + glow * 0.2))
 		draw_circle(FLOWER_POSITION, 4.0, Color("#ead5a0"))
 
 	# A restrained veil of drifting dust and echo traces.
