@@ -12,6 +12,7 @@ var _pulse_cooldown := 0.0
 var _recovery_clock := 0.0
 var _breath := 0.0
 var _damage_cooldown := 0.0
+var controls_enabled := true
 
 func _ready() -> void:
 	status_changed.emit(energy, focus, hearing, health)
@@ -27,12 +28,14 @@ func _physics_process(delta: float) -> void:
 		hearing = maxf(0.0, hearing - 2.0)
 		focus = minf(100.0, focus + 0.7)
 		status_changed.emit(energy, focus, hearing, health)
-	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down") if controls_enabled else Vector2.ZERO
 	velocity = direction * move_speed
 	move_and_slide()
 	position.x = clampf(position.x, 70.0, 650.0)
 	position.y = clampf(position.y, 350.0, 1080.0)
 	queue_redraw()
+	if not controls_enabled:
+		return
 	if Input.is_action_just_pressed("echo_short"):
 		request_echo(0)
 	elif Input.is_action_just_pressed("echo_medium"):
