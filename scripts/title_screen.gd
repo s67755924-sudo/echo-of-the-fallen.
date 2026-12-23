@@ -23,24 +23,24 @@ func _build() -> void:
 
 	var title := Label.new()
 	title.text = "ECHO\nOF THE\nFALLEN"
-	title.position = Vector2(365, 215)
-	title.size = Vector2(310, 260)
+	title.position = Vector2(430, 215)
+	title.size = Vector2(260, 260)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 49)
+	title.add_theme_font_size_override("font_size", 45)
 	title.add_theme_color_override("font_color", Color("#e0d1e4"))
 	add_child(title)
 
 	var subtitle := Label.new()
 	subtitle.text = "ЭХО ПАДШЕГО"
-	subtitle.position = Vector2(385, 485)
-	subtitle.size = Vector2(270, 34)
+	subtitle.position = Vector2(420, 485)
+	subtitle.size = Vector2(250, 34)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 17)
 	subtitle.add_theme_color_override("font_color", Color("#b5a2bd"))
 	add_child(subtitle)
 
 	var menu := VBoxContainer.new()
-	menu.position = Vector2(390, 650)
+	menu.position = Vector2(420, 650)
 	menu.size = Vector2(260, 210)
 	menu.add_theme_constant_override("separation", 18)
 	add_child(menu)
@@ -56,7 +56,7 @@ func _build() -> void:
 
 	var chapter := Label.new()
 	chapter.text = "ГЛАВА I  ·  ПАДЕНИЕ"
-	chapter.position = Vector2(380, 930)
+	chapter.position = Vector2(410, 930)
 	chapter.size = Vector2(280, 30)
 	chapter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	chapter.add_theme_font_size_override("font_size", 13)
