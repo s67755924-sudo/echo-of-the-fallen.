@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 signal echo_pressed(kind: int)
+signal interact_pressed
 
 var energy_label: Label
 var focus_label: Label
@@ -31,13 +32,11 @@ func _build_ui() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(root)
-
 	var top := PanelContainer.new()
 	top.position = Vector2(24, 22)
 	top.size = Vector2(390, 118)
 	_style_panel(top)
 	root.add_child(top)
-
 	var stats := VBoxContainer.new()
 	stats.add_theme_constant_override("separation", 7)
 	top.add_child(stats)
@@ -47,20 +46,27 @@ func _build_ui() -> void:
 	stats.add_child(energy_label)
 	stats.add_child(focus_label)
 	stats.add_child(hearing_label)
-
-	message_label = _make_label("Слушай тишину. Она тоже что-то помнит.", 17, Color("#e5dbe8"))
+	message_label = _make_label("Слушай тишину. Она тоже что-то помнит.", 16, Color("#e5dbe8"))
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	message_label.position = Vector2(35, 1010)
-	message_label.size = Vector2(650, 54)
+	message_label.position = Vector2(30, 1000)
+	message_label.size = Vector2(660, 70)
+	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(message_label)
-
-	_add_action_button(root, "ЭХО I", Vector2(470, 1090), 0)
-	_add_action_button(root, "ЭХО II", Vector2(470, 1150), 1)
-	_add_action_button(root, "ЭХО III", Vector2(470, 1210), 2)
-	_add_move_button(root, "↑", Vector2(112, 1085), "move_up")
-	_add_move_button(root, "←", Vector2(42, 1150), "move_left")
-	_add_move_button(root, "↓", Vector2(112, 1150), "move_down")
-	_add_move_button(root, "→", Vector2(182, 1150), "move_right")
+	_add_action_button(root, "ЭХО I", Vector2(475, 1080), 0)
+	_add_action_button(root, "ЭХО II", Vector2(475, 1138), 1)
+	_add_action_button(root, "ЭХО III", Vector2(475, 1196), 2)
+	_add_move_button(root, "↑", Vector2(112, 1080), "move_up")
+	_add_move_button(root, "←", Vector2(42, 1145), "move_left")
+	_add_move_button(root, "↓", Vector2(112, 1145), "move_down")
+	_add_move_button(root, "→", Vector2(182, 1145), "move_right")
+	var interact := Button.new()
+	interact.text = "ВЗАИМОДЕЙСТВИЕ"
+	interact.position = Vector2(250, 1145)
+	interact.size = Vector2(205, 58)
+	interact.add_theme_font_size_override("font_size", 14)
+	_style_button(interact)
+	interact.pressed.connect(func(): interact_pressed.emit())
+	root.add_child(interact)
 
 func _make_label(value: String, size: int, color: Color) -> Label:
 	var label := Label.new()
@@ -104,7 +110,7 @@ func _add_move_button(root: Control, title: String, pos: Vector2, action: String
 
 func _style_button(button: Button) -> void:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.06, 0.1, 0.86)
+	style.bg_color = Color(0.08, 0.06, 0.1, 0.9)
 	style.border_color = Color("#a58bb0")
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(12)
