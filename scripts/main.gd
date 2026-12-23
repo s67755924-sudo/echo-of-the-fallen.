@@ -80,6 +80,7 @@ func _on_start_requested(new_game: bool) -> void:
 	if chapter_complete:
 		_show_dialogue("end")
 	elif flower_found:
+		_wake_stalker()
 		player.controls_enabled = true
 		hud.show_message("Ты вернулся в зал. Цветок всё ещё хранит её голос.", 5.0)
 	else:
@@ -178,19 +179,6 @@ func _draw_arch(center: Vector2, width: float, height: float, color: Color) -> v
 	draw_line(Vector2(center.x + width * 0.5, base), Vector2(center.x + width * 0.5, top + width * 0.5), color, 5.0)
 	draw_arc(Vector2(center.x, top + width * 0.5), width * 0.5, PI, TAU, 48, color, 5.0)
 	draw_line(Vector2(center.x - width * 0.5 - 8, base), Vector2(center.x + width * 0.5 + 8, base), color, 5.0)
-
-func _draw_resonator(pos: Vector2, index: int, activated: bool) -> void:
-	var colors := [Color("#a8d9e8"), Color("#c7b1d5"), Color("#d5b77f")]
-	var tint: Color = colors[index]
-	var pulse := sin(world_time * 1.7 + index) * 2.0
-	var glow := 0.14 if not activated else 0.42
-	draw_circle(pos, 24.0 + pulse, Color(tint, glow * 0.16))
-	draw_arc(pos, 16.0 + pulse, 0, TAU, 32, Color(tint, 0.8), 2.0)
-	draw_circle(pos, 5.0, Color(tint, 0.85 if activated else 0.4))
-	draw_line(pos + Vector2(0, -17), pos + Vector2(0, 17), Color("#b7a8be", 0.5), 1.5)
-	draw_line(pos + Vector2(-14, 0), pos + Vector2(14, 0), Color("#b7a8be", 0.5), 1.5)
-	if activated:
-		draw_arc(pos, 31.0, PI, TAU, 32, Color(tint, 0.7), 2.0)
 
 func _build_environment() -> void:
 	var title := Label.new()
@@ -365,5 +353,3 @@ func _load_progress() -> void:
 	puzzle_step = clampi(int(data.get("puzzle_step", 0)), 0, 3)
 	gate_open = bool(data.get("gate_open", false))
 	chapter_complete = bool(data.get("chapter_complete", false))
-	if flower_found and not chapter_complete:
-		_wake_stalker()
