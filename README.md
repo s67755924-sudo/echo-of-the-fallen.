@@ -1,32 +1,46 @@
 # ECHO OF THE FALLEN
 
-A narrative 2D psychological dark-fantasy exploration game built with Godot 4, targeting Android portrait screens.
+**Жанр:** 2D dark fantasy / психологический хоррор  
+**Движок:** Godot 4  
+**Целевая платформа:** Android, портретная ориентация
 
-## Current development state
+## Сборка 0.1 — первая играбельная глава
 
-The repository contains an early playable foundation, not a finished game. The Godot project has a main scene, player controller, three echolocation pulse modes, and an initial touch HUD. Runtime validation and Android export have not yet been performed.
+В репозитории развивается полноценная игровая глава, а не техническая сцена для проверки движения. Текущая сборка включает:
 
-## Core pillars
+- Иллюстрированное главное меню с началом новой игры и продолжением сохранения.
+- Авторскую SVG-графику: падший ангел на титульном экране и готическое святилище первой главы.
+- Сцену-вступление и диалоги с эффектом печатающегося текста.
+- Исследование комнаты с тремя резонаторами и последовательной звуковой головоломкой.
+- Три режима эхолокации с разной дальностью, стоимостью энергии и звуковым откликом.
+- Фрагмент памяти с засушенным цветком и первую встречу с преследователем.
+- Ресурсы персонажа: энергия, фокус, слух и целостность.
+- Сохранение прогресса, мобильный HUD, паузу и перезапуск главы.
+- Процедурный низкочастотный эмбиент и отдельные звуковые отклики эха.
 
-- Echolocation as the primary way to perceive the world
-- Psychological horror and emotionally grounded storytelling
-- Hand-illustrated monochrome environments with restrained accent colors
-- Touch-first mobile controls
-- Sound as both atmosphere and navigation
+## Художественное направление
 
-## Repository guide
+Тёмная рисованная готика: графитовые и лилово-серые каменные поверхности, бледный лунный свет, тонкие чернильные контуры, состаренная фактура, редкие золотые и ледяные акценты. Визуальный ориентир — приложенный к проекту концепт-лист; игровые элементы создаются как оригинальные иллюстрации в согласованной стилистике.
 
-- `project.godot` — project configuration
-- `scenes/` — Godot scenes
-- `scripts/` — gameplay and interface logic
-- `docs/VISUAL_BIBLE.md` — art direction and visual consistency rules
-- `docs/CHAPTER_01.md` — opening chapter outline
-- `docs/AUDIO_DIRECTION.md` — music, ambience and sound design direction
+## Управление
 
-## First milestone
+- WASD / стрелки — движение на клавиатуре.
+- Кнопки на экране — движение на Android.
+- ЭХО I / II / III — короткий, средний и долгий импульсы.
+- E / «ВЗАИМОДЕЙСТВИЕ» — взаимодействие.
 
-Build and validate the opening chapter: movement, mobile controls, three echolocation modes, resource feedback, one environmental puzzle, a memory fragment and the first threat encounter.
+## Проверка и статус
 
-## Target
+GitHub Actions выполняет импорт ресурсов, проверку скриптов и headless-запуск проекта на Godot 4.4.1.
 
-Android 8+; Godot 4; portrait orientation.
+**Важно:** эта версия охватывает первую главу. Остальные четыре главы, полноценная Android-сборка и финальная полировка звука/анимаций ещё не объявляются готовыми, пока не будут реализованы и проверены.
+
+## Структура
+
+- `project.godot` — конфигурация проекта
+- `scenes/` — игровые сцены
+- `scripts/` — логика, интерфейс, диалоги, сохранения и звук
+- `assets/` — оригинальные SVG-иллюстрации
+- `docs/VISUAL_BIBLE.md` — визуальная библия
+- `docs/CHAPTER_01.md` — сценарий первой главы
+- `docs/AUDIO_DIRECTION.md` — направление звука
