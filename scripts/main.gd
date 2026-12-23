@@ -262,8 +262,8 @@ func _on_dialogue_finished() -> void:
 			_save_progress()
 		"gate":
 			gate_open = true
-			_update_objective()
 			chapter_complete = true
+			_update_objective()
 			_save_progress()
 			_show_dialogue("end")
 		"end":
