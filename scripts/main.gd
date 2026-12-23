@@ -46,9 +46,13 @@ func _ready() -> void:
 	add_child(ambient_audio)
 
 	hud = HUD_SCRIPT.new()
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(hud)
 	hud.echo_pressed.connect(_on_hud_echo)
 	hud.interact_pressed.connect(_interact)
+	hud.pause_requested.connect(_toggle_pause)
+	hud.resume_requested.connect(_resume_from_pause)
+	hud.restart_requested.connect(_restart_chapter)
 	player.status_changed.connect(hud.update_status)
 
 	dialogue = DIALOGUE_SCRIPT.new()
@@ -85,6 +89,23 @@ func _on_start_requested(new_game: bool) -> void:
 		hud.show_message("Ты вернулся в зал. Цветок всё ещё хранит её голос.", 5.0)
 	else:
 		_show_dialogue("opening")
+
+func _toggle_pause() -> void:
+	if dialogue.is_active() or is_instance_valid(title_screen):
+		return
+	if get_tree().paused:
+		_resume_from_pause()
+	else:
+		get_tree().paused = true
+		hud.show_pause()
+
+func _resume_from_pause() -> void:
+	get_tree().paused = false
+	hud.hide_pause()
+
+func _restart_chapter() -> void:
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 func _configure_input() -> void:
 	_add_key_action("move_left", KEY_A)
