@@ -258,7 +258,7 @@ func start_game(new_game: bool) -> void:
 	_set_mode(Mode.PLAY)
 	_refresh()
 	var place: Dictionary = Locations.find(LOCATION)
-	hud.title_card("%s\n%s" % [Locations.chapter_title(place), place["name"]])
+	hud.title_card(Locations.heading(place, "\n"))
 	if new_game:
 		await _talk("intro")
 		hud.message("Слева — идти (до конца — бежать). Справа — прыжок и свет.", 7.0)
@@ -521,7 +521,7 @@ func objective_id() -> String:
 func _refresh() -> void:
 	var place: Dictionary = Locations.find(LOCATION)
 	hud.set_state(player.health, 1 if flags["has_key"] else 0)
-	hud.set_place("%s  ·  %s" % [Locations.chapter_title(place), place["name"]])
+	hud.set_place(Locations.heading(place, "  ·  "))
 	hud.set_objective(Story.OBJECTIVES[objective_id()])
 
 func _save() -> void:

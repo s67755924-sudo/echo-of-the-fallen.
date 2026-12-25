@@ -11,7 +11,7 @@ const BACKGROUNDS_PER_LOCATION := 3
 ## map — точка на картинке карты (assets/map/city_map.webp).
 const LIST := [
 	{"id": "sanctuary", "folder": "01_sanctuary", "name": "Разрушенное святилище",
-		"chapter": 0, "quarter": "left", "map": Vector2(216, 406), "open": true},
+		"chapter": -1, "quarter": "", "map": Vector2(216, 406), "open": true},
 	{"id": "catacombs", "folder": "02_catacombs", "name": "Подземные катакомбы",
 		"chapter": -1, "quarter": "", "map": Vector2(353, 652), "open": false},
 	{"id": "street", "folder": "03_timeless_street", "name": "Безвременная улица",
@@ -40,3 +40,11 @@ static func chapter_title(place: Dictionary) -> String:
 		return ""
 	var roman: Array = ["I", "II", "III"]
 	return "Глава %s · %s" % [roman[number], CHAPTERS[number]]
+
+## Название локации, а перед ним глава, если она уже назначена.
+static func heading(place: Dictionary, separator: String) -> String:
+	var title := String(place["name"])
+	var chapter: String = chapter_title(place)
+	if chapter.is_empty():
+		return title
+	return chapter + separator + title
