@@ -24,7 +24,7 @@ const LOCATION := "sanctuary"
 const LIGHT_RADIUS := 270.0
 const LANTERN_ORDER := ["moon", "flower", "candle"]
 const START_X := 260.0
-const FLAGS := ["npc_met", "bellman_met", "lanterns_solved", "has_key",
+const FLAGS := ["npc_met", "soul_met", "lanterns_solved", "has_key",
 	"medallion_found", "soul_saved", "gate_passed"]
 
 var mode: Mode = Mode.TITLE
@@ -238,7 +238,7 @@ func _show_title() -> void:
 		_dim_tween.kill()
 	_set_dim(0.0)
 	player.position = Vector2(START_X, Level.FLOOR)
-	level.show_keeper(false)
+	level.show_npc(false)
 	_follow_camera(1.0)
 	title.open(not Save.read_progress().is_empty())
 
@@ -312,13 +312,13 @@ func interact() -> void:
 	if mode != Mode.PLAY:
 		return
 	match current_spot():
-		"keeper":
-			_meet_keeper()
+		"npc":
+			_meet_npc()
 		"stele":
 			_talk("stele")
-		"bellman":
-			_meet_bellman()
-		"medallion":
+		"soul":
+			_meet_soul()
+		"item":
 			_take_medallion()
 		"gate":
 			_use_gate()
@@ -330,49 +330,47 @@ func _talk(id: String) -> void:
 		await dialogue.finished
 	_set_mode(Mode.PLAY)
 
-func _meet_keeper() -> void:
-	player.face(Level.KEEPER_X - player.position.x)
-	level.keeper_speak(true)
+func _meet_npc() -> void:
+	player.face(Level.NPC_X - player.position.x)
 	player.restore()
 	if not flags["npc_met"]:
-		await _talk("keeper_intro")
+		await _talk("npc_intro")
 		flags["npc_met"] = true
-		checkpoint_x = Level.KEEPER_X - 120.0
+		checkpoint_x = Level.NPC_X - 120.0
 		_save()
 	elif not flags["has_key"]:
-		await _talk("keeper_hint")
+		await _talk("npc_hint")
 	else:
-		await _talk("keeper_after")
-	level.keeper_speak(false)
+		await _talk("npc_after")
 	_refresh()
 
-func _meet_bellman() -> void:
-	player.face(Level.BELLMAN_X - player.position.x)
+func _meet_soul() -> void:
+	player.face(Level.SOUL_X - player.position.x)
 	if flags["medallion_found"]:
-		await _talk("bellman_free")
+		await _talk("soul_free")
 		flags["soul_saved"] = true
-		level.free_bellman()
+		level.free_soul()
 		audio.play("bell")
 		hud.message("Душа обрела покой. Спасённых душ: 1.", 5.0)
 		_save()
-	elif flags["bellman_met"]:
-		await _talk("bellman_wait")
+	elif flags["soul_met"]:
+		await _talk("soul_wait")
 	else:
-		await _talk("bellman_first")
-		flags["bellman_met"] = true
+		await _talk("soul_first")
+		flags["soul_met"] = true
 		_save()
 
 func _take_medallion() -> void:
 	flags["medallion_found"] = true
 	level.show_medallion(false)
 	audio.play("pickup")
-	hud.message("Медальон. Внутри выгравировано имя: «Анна».", 5.0)
+	hud.message("Найдена потерянная вещь.", 5.0)
 	_save()
 
 func _use_gate() -> void:
 	if not flags["has_key"]:
 		audio.play("wrong", -6.0)
-		hud.message("Заперто. Воротам нужен ключ памяти.")
+		hud.message("Заперто. Нужен ключ.")
 		return
 	await _talk("gate_open")
 	flags["gate_passed"] = true
@@ -430,7 +428,7 @@ func _try_lanterns(origin: Vector2) -> void:
 				player.restore()
 				level.show_key(true)
 				audio.play("bell")
-				hud.message("Три огня всё помнят. Что-то звякнуло над средним фонарём.", 5.0)
+				hud.message("Все три фонаря горят. Что-то звякнуло над средним.", 5.0)
 				_save()
 				_refresh()
 			else:
@@ -471,7 +469,7 @@ func _run_memory() -> void:
 	_save()
 	_set_mode(Mode.PLAY)
 	_refresh()
-	hud.message("Ключ памяти: 1 из %d. Ворота на востоке открылись." % Locations.KEY_COUNT, 6.0)
+	hud.message("Ключ найден. Ворота на востоке открылись.", 6.0)
 
 func _tween_memory(goal: float, seconds: float) -> Tween:
 	var tween := create_tween()
@@ -522,7 +520,7 @@ func objective_id() -> String:
 
 func _refresh() -> void:
 	var place: Dictionary = Locations.find(LOCATION)
-	hud.set_state(player.health, 1 if flags["has_key"] else 0, Locations.KEY_COUNT)
+	hud.set_state(player.health, 1 if flags["has_key"] else 0)
 	hud.set_place("%s  ·  %s" % [Locations.chapter_title(place), place["name"]])
 	hud.set_objective(Story.OBJECTIVES[objective_id()])
 
@@ -545,8 +543,7 @@ func _apply_progress() -> void:
 	level.show_key(solved and not flags["has_key"])
 	level.set_gate_open(flags["has_key"])
 	level.show_medallion(not flags["medallion_found"])
-	level.show_bellman(not flags["soul_saved"])
-	level.show_keeper(true)
-	level.keeper_speak(false)
+	level.show_soul(not flags["soul_saved"])
+	level.show_npc(true)
 	level.end_memory()
 	_set_memory(0.0)

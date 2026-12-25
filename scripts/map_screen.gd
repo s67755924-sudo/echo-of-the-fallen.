@@ -90,8 +90,15 @@ func select(id: String) -> void:
 		state = "ключ памяти найден"
 	elif place["open"]:
 		state = "вы здесь, ключ ещё не найден"
-	var quarter: String = Locations.QUARTERS[place["quarter"]]
-	_info.text = "%s\n%s  ·  %s  ·  %s" % [place["name"], Locations.chapter_title(place), quarter, state]
+	var details: Array = []
+	var chapter: String = Locations.chapter_title(place)
+	if not chapter.is_empty():
+		details.append(chapter)
+	var quarter: String = Locations.QUARTERS.get(place["quarter"], "")
+	if not quarter.is_empty():
+		details.append(quarter)
+	details.append(state)
+	_info.text = "%s\n%s" % [place["name"], "  ·  ".join(details)]
 
 func info_text() -> String:
 	return _info.text

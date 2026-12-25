@@ -8,9 +8,8 @@ const GROUND := preload("res://assets/districts/sanctuary/ground.png")
 const GROUND_MEMORY := preload("res://assets/districts/sanctuary/ground_memory.png")
 const FRONT := preload("res://assets/districts/sanctuary/front.png")
 const FRONT_MEMORY := preload("res://assets/districts/sanctuary/front_memory.png")
-const KEEPER := preload("res://assets/characters/keeper.png")
-const KEEPER_SPEAK := preload("res://assets/characters/keeper_speak.png")
-const BELLMAN := preload("res://assets/characters/bellman.png")
+const NPC := preload("res://assets/characters/npc_placeholder.png")
+const SOUL := preload("res://assets/characters/soul_placeholder.png")
 const BELOVED := preload("res://assets/characters/beloved.png")
 const BUTTERFLY := preload("res://assets/characters/butterfly.png")
 const GLOW := preload("res://assets/props/glow.png")
@@ -18,9 +17,8 @@ const LEDGE := preload("res://assets/props/ledge.png")
 
 const WIDTH := 4800.0
 const FLOOR := 602.0
-const KEEPER_X := 820.0
-const BELLMAN_X := 2100.0
-const BELL_X := 2215.0
+const NPC_X := 820.0
+const SOUL_X := 2100.0
 const STELE_X := 2480.0
 const GATE_X := 4600.0
 const LANTERN_X := {"candle": 2750.0, "moon": 3050.0, "flower": 3350.0}
@@ -43,8 +41,8 @@ var _view_width := 1280.0
 var _time := 0.0
 var _ground: Node2D
 var _front: Node2D
-var _keeper: AnimatedSprite2D
-var _bellman: AnimatedSprite2D
+var _npc: Sprite2D
+var _soul: Sprite2D
 var _medallion: Sprite2D
 var _gate: Sprite2D
 var _key: Node2D
@@ -77,13 +75,13 @@ func follow(camera_left: float, view_width: float) -> void:
 ## What the hero can do where he stands ("" = nothing).
 func nearby(at: Vector2, medallion_taken: bool, soul_saved: bool) -> String:
 	if not medallion_taken and absf(at.x - MEDALLION.x) < 75.0 and absf(at.y - MEDALLION.y) < 40.0:
-		return "medallion"
+		return "item"
 	if at.y < FLOOR - 40.0:
 		return ""
-	if absf(at.x - KEEPER_X) < 120.0:
-		return "keeper"
-	if not soul_saved and absf(at.x - BELLMAN_X) < 100.0:
-		return "bellman"
+	if absf(at.x - NPC_X) < 120.0:
+		return "npc"
+	if not soul_saved and absf(at.x - SOUL_X) < 100.0:
+		return "soul"
 	if absf(at.x - STELE_X) < 90.0:
 		return "stele"
 	if absf(at.x - GATE_X) < 140.0:
@@ -131,7 +129,6 @@ func _prop(name_: String, x: float, height: float, width: float) -> Sprite2D:
 	return _sprite(texture, Vector2(x - width * 0.5, FLOOR - height), 0)
 
 func _build_props() -> void:
-	_prop("bell", BELL_X, 279.0, 230.0)
 	_prop("stele", STELE_X, 170.0, 130.0)
 	_gate = _prop("gate_closed", GATE_X, 440.0, 300.0)
 	for kind in LANTERN_X:
@@ -155,35 +152,15 @@ func _build_props() -> void:
 	_key.visible = false
 	add_child(_key)
 
+## Временные фигуры: настоящие персонажи появятся вместе с сюжетом.
 func _build_people() -> void:
-	var frames := SpriteFrames.new()
-	Strip.add(frames, &"idle", KEEPER, 8, 6.0)
-	Strip.add(frames, &"speak", KEEPER_SPEAK, 8, 6.0)
-	_keeper = AnimatedSprite2D.new()
-	_keeper.sprite_frames = frames
-	_keeper.position = Vector2(KEEPER_X, FLOOR + 4.0)
-	_keeper.scale = Vector2(0.68, 0.68)
-	_keeper.flip_h = true
-	_keeper.z_index = 1
-	add_child(_keeper)
-	keeper_speak(false)
-
-	_bellman = Strip.sprite(BELLMAN, 8, 6.0)
-	_bellman.position = Vector2(BELLMAN_X, FLOOR + 2.0)
-	_bellman.offset = Vector2(0, -150)
-	_bellman.scale = Vector2(0.66, 0.66)
-	_bellman.flip_h = true
-	_bellman.z_index = 1
-	add_child(_bellman)
+	_npc = _sprite(NPC, Vector2(NPC_X - 100.0, FLOOR - 298.0), 1)
+	_soul = _sprite(SOUL, Vector2(SOUL_X - 100.0, FLOOR - 298.0), 1)
 
 # ------------------------------------------------------------------ changes
 
-func keeper_speak(speaking: bool) -> void:
-	_keeper.offset = Vector2(33, -167) if speaking else Vector2(0, -174)
-	_keeper.play(&"speak" if speaking else &"idle")
-
-func show_keeper(on: bool) -> void:
-	_keeper.visible = on
+func show_npc(on: bool) -> void:
+	_npc.visible = on
 
 func set_lantern(kind: String, lit: bool) -> void:
 	var sprite: Sprite2D = _lanterns[kind]
@@ -201,18 +178,18 @@ func set_gate_open(open: bool) -> void:
 func show_medallion(on: bool) -> void:
 	_medallion.visible = on
 
-func show_bellman(on: bool) -> void:
-	_bellman.visible = on
-	_bellman.position.y = FLOOR + 2.0
-	_bellman.modulate = Color.WHITE
+func show_soul(on: bool) -> void:
+	_soul.visible = on
+	_soul.position.y = FLOOR - 298.0
+	_soul.modulate = Color.WHITE
 
 ## The saved soul turns golden and rises.
-func free_bellman() -> void:
+func free_soul() -> void:
 	var tween := create_tween()
-	tween.tween_property(_bellman, "modulate", Color(1.6, 1.35, 0.85, 1.0), 0.8)
-	tween.tween_property(_bellman, "position:y", FLOOR - 260.0, 2.4)
-	tween.parallel().tween_property(_bellman, "modulate:a", 0.0, 2.4)
-	tween.tween_callback(func(): _bellman.visible = false)
+	tween.tween_property(_soul, "modulate", Color(1.6, 1.35, 0.85, 1.0), 0.8)
+	tween.tween_property(_soul, "position:y", FLOOR - 560.0, 2.4)
+	tween.parallel().tween_property(_soul, "modulate:a", 0.0, 2.4)
+	tween.tween_callback(func(): _soul.visible = false)
 
 # ------------------------------------------------------------------ memory
 

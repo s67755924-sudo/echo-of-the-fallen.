@@ -8,7 +8,6 @@ const UI := preload("res://scripts/ui_kit.gd")
 
 var health := 3
 var keys := 0
-var key_count := 7
 
 var _root: Control
 var _icons: Control
@@ -72,10 +71,9 @@ func _process(delta: float) -> void:
 		_message_time -= delta
 		_message.modulate.a = clampf(_message_time * 2.0, 0.0, 1.0)
 
-func set_state(new_health: int, new_keys: int, total: int) -> void:
+func set_state(new_health: int, new_keys: int) -> void:
 	health = new_health
 	keys = new_keys
-	key_count = total
 	_icons.queue_redraw()
 
 func set_place(text: String) -> void:
@@ -116,7 +114,7 @@ func _draw_icons() -> void:
 			at + Vector2(0, -20), at + Vector2(9, -5), at + Vector2(12, 7), at + Vector2(6, 16),
 			at + Vector2(-6, 16), at + Vector2(-12, 7), at + Vector2(-8, -4)]), colour)
 		_icons.draw_circle(at + Vector2(0, 8), 4.5, Color(1, 1, 1, 0.85 if alive else 0.15))
-	# Key of memory and how many are found.
+	# Keys found so far.
 	var key := Vector2(46.0, 102.0)
 	var gold := Color("#e8bd82")
 	_icons.draw_arc(key, 10.0, 0.0, TAU, 24, gold, 4.0, true)
@@ -124,4 +122,4 @@ func _draw_icons() -> void:
 	_icons.draw_line(key + Vector2(32, 0), key + Vector2(32, 10), gold, 4.0)
 	_icons.draw_line(key + Vector2(40, 0), key + Vector2(40, 10), gold, 4.0)
 	_icons.draw_string(_icons.get_theme_default_font(), key + Vector2(56, 8),
-		"%d / %d" % [keys, key_count], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UI.TEXT)
+		str(keys), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UI.TEXT)
