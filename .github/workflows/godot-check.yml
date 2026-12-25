@@ -41,10 +41,15 @@ jobs:
       - name: Launch main scene headlessly
         run: godot --headless --path . --quit-after 5 2>&1 | tee launch.log
 
+      - name: Play through the first district
+        run: timeout 300 godot --headless --path . --script res://tests/smoke_test.gd 2>&1 | tee test.log
+
       # Godot can exit with code 0 even when a script fails to load.
       - name: Fail on script errors
+        if: always()
         run: |
-          if grep -nE "SCRIPT ERROR|Parse Error|Failed to load script" parse.log launch.log; then
+          touch parse.log launch.log test.log
+          if grep -nE "SCRIPT ERROR|Parse Error|Failed to load script|SHADER ERROR" parse.log launch.log test.log; then
             echo "::error::Godot reported script errors (see lines above)"
             exit 1
           fi

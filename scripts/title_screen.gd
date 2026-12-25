@@ -1,96 +1,89 @@
 extends CanvasLayer
+## Main menu, drawn over the living world.
 
 signal start_requested(new_game: bool)
 
-const TITLE_ART = preload("res://assets/title_angel.svg")
+const UI := preload("res://scripts/ui_kit.gd")
+
 var has_save := false
 
+var _root: Control
+var _menu: VBoxContainer
+var _confirm: VBoxContainer
+var _resume: Button
+
 func _ready() -> void:
-	_build()
-
-func _build() -> void:
-	var art := TextureRect.new()
-	art.texture = TITLE_ART
-	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_SCALE
-	add_child(art)
-
+	layer = 25
+	_root = Control.new()
+	UI.full_rect(_root)
+	add_child(_root)
 	var shade := ColorRect.new()
-	shade.color = Color(0.025, 0.015, 0.035, 0.28)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(shade)
+	shade.color = Color(0.03, 0.02, 0.05, 0.45)
+	UI.full_rect(shade)
+	_root.add_child(shade)
 
-	var title := Label.new()
-	title.text = "ECHO\nOF THE\nFALLEN"
-	title.position = Vector2(430, 215)
-	title.size = Vector2(260, 260)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 45)
-	title.add_theme_color_override("font_color", Color("#e0d1e4"))
-	add_child(title)
+	var column := VBoxContainer.new()
+	column.anchor_left = 1.0
+	column.anchor_right = 1.0
+	column.anchor_bottom = 1.0
+	column.offset_left = -540.0
+	column.offset_right = -90.0
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 14)
+	_root.add_child(column)
+	for part in [["ECHO OF THE FALLEN", 40, UI.TEXT], ["Эхо падшего", 26, UI.GOLD]]:
+		var caption := UI.label(part[0], part[1], part[2])
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(caption)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 40)
+	column.add_child(gap)
 
-	var subtitle := Label.new()
-	subtitle.text = "ЭХО ПАДШЕГО"
-	subtitle.position = Vector2(420, 485)
-	subtitle.size = Vector2(250, 34)
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 17)
-	subtitle.add_theme_color_override("font_color", Color("#b5a2bd"))
-	add_child(subtitle)
+	_menu = _group(column)
+	_resume = _entry(_menu, "ПРОДОЛЖИТЬ", func(): start_requested.emit(false))
+	_entry(_menu, "НОВАЯ ИГРА", _ask_new_game)
+	_entry(_menu, "ВЫЙТИ", func(): get_tree().quit())
 
-	var menu := VBoxContainer.new()
-	menu.position = Vector2(420, 650)
-	menu.size = Vector2(260, 210)
-	menu.add_theme_constant_override("separation", 18)
-	add_child(menu)
+	_confirm = _group(column)
+	var warning := UI.label("Сохранённое прохождение будет стёрто.", 19)
+	warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm.add_child(warning)
+	_entry(_confirm, "ДА, НАЧАТЬ ЗАНОВО", func(): start_requested.emit(true))
+	_entry(_confirm, "НАЗАД", func(): _show_menu())
+	_show_menu()
 
-	var start := _make_button("НАЧАТЬ ИГРУ")
-	start.pressed.connect(func(): start_requested.emit(true))
-	menu.add_child(start)
+func _group(parent: Control) -> VBoxContainer:
+	var group := VBoxContainer.new()
+	group.add_theme_constant_override("separation", 16)
+	parent.add_child(group)
+	return group
 
-	var resume := _make_button("ПРОДОЛЖИТЬ")
-	resume.disabled = not has_save
-	resume.pressed.connect(func(): start_requested.emit(false))
-	menu.add_child(resume)
-
-	var chapter := Label.new()
-	chapter.text = "ГЛАВА I  ·  ПАДЕНИЕ"
-	chapter.position = Vector2(410, 930)
-	chapter.size = Vector2(280, 30)
-	chapter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	chapter.add_theme_font_size_override("font_size", 13)
-	chapter.add_theme_color_override("font_color", Color("#8f7d96"))
-	add_child(chapter)
-
-	var footer := Label.new()
-	footer.text = "СЛУШАЙ ТИШИНУ. ОНА ПОМНИТ."
-	footer.position = Vector2(60, 1195)
-	footer.size = Vector2(600, 28)
-	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	footer.add_theme_font_size_override("font_size", 12)
-	footer.add_theme_color_override("font_color", Color("#88768e"))
-	add_child(footer)
-
-func _make_button(caption: String) -> Button:
-	var button := Button.new()
-	button.text = caption
-	button.custom_minimum_size = Vector2(260, 58)
-	button.add_theme_font_size_override("font_size", 17)
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.055, 0.04, 0.07, 0.86)
-	normal.border_color = Color("#a08ba5")
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(2)
-	normal.content_margin_top = 12
-	normal.content_margin_bottom = 12
-	button.add_theme_stylebox_override("normal", normal)
-	var hover := normal.duplicate()
-	hover.bg_color = Color(0.18, 0.12, 0.2, 0.96)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", hover)
-	var disabled := normal.duplicate()
-	disabled.bg_color = Color(0.035, 0.03, 0.045, 0.65)
-	disabled.border_color = Color("#514655")
-	button.add_theme_stylebox_override("disabled", disabled)
+func _entry(parent: Control, caption: String, action: Callable) -> Button:
+	var button := UI.button(caption, Vector2(330, 66))
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.pressed.connect(action)
+	parent.add_child(button)
 	return button
+
+func is_open() -> bool:
+	return _root.visible
+
+func open(saved: bool) -> void:
+	has_save = saved
+	_root.visible = true
+	_show_menu()
+
+func close() -> void:
+	_root.visible = false
+
+func _show_menu() -> void:
+	_menu.visible = true
+	_confirm.visible = false
+	_resume.visible = has_save
+
+func _ask_new_game() -> void:
+	if not has_save:
+		start_requested.emit(true)
+		return
+	_menu.visible = false
+	_confirm.visible = true
