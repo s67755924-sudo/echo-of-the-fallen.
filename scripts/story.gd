@@ -7,7 +7,7 @@ extends RefCounted
 const NAMES := {
 	"hero": "ОН",
 	"npc": "НПС",
-	"beloved": "ОНА",
+	"beloved": "ЛОИЗА",
 	"soul": "ДУША",
 }
 
