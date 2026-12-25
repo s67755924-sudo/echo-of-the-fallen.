@@ -42,7 +42,7 @@ func _ready() -> void:
 	panel.anchor_right = 0.8
 	panel.anchor_top = 1.0
 	panel.anchor_bottom = 1.0
-	panel.offset_top = -92.0
+	panel.offset_top = -104.0
 	panel.offset_bottom = -18.0
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override("panel", UI.box(Color(0.035, 0.025, 0.05, 0.94), Color("#8b7890")))
