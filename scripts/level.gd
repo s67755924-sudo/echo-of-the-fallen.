@@ -2,7 +2,6 @@ extends Node2D
 ## Разрушенное святилище: земля, уступы, предметы и те, кто здесь живёт.
 
 const Strip := preload("res://scripts/sprite_strip.gd")
-const LostSoul := preload("res://scripts/lost_soul.gd")
 
 const GROUND := preload("res://assets/districts/sanctuary/ground.png")
 const GROUND_MEMORY := preload("res://assets/districts/sanctuary/ground_memory.png")
@@ -26,7 +25,6 @@ const LANTERN_X := {"candle": 2750.0, "moon": 3050.0, "flower": 3350.0}
 const LEDGES := [Vector2(3700, 492), Vector2(3960, 385)]
 const MEDALLION := Vector2(3995, 385)
 const KEY_SPOT := Vector2(3050, 440)
-const SOUL_HOMES := [1400.0, 3980.0]
 
 ## 0 — настоящее, 1 — воспоминание.
 var memory := 0.0:
@@ -34,7 +32,6 @@ var memory := 0.0:
 		memory = value
 		if _ground != null:
 			_ground.queue_redraw()
-var souls: Array[LostSoul] = []
 
 var _camera_left := 0.0
 var _view_width := 1280.0
@@ -57,15 +54,6 @@ func _ready() -> void:
 	_build_collision()
 	_build_props()
 	_build_people()
-
-func build_souls(target: CharacterBody2D) -> void:
-	for x in SOUL_HOMES:
-		var soul := LostSoul.new()
-		soul.position = Vector2(x, FLOOR)
-		soul.target = target
-		soul.z_index = 6
-		add_child(soul)
-		souls.append(soul)
 
 func follow(camera_left: float, view_width: float) -> void:
 	_camera_left = camera_left

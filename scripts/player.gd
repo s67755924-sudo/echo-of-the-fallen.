@@ -3,8 +3,6 @@ extends CharacterBody2D
 ## The node's position is at his feet.
 
 signal light_released(origin: Vector2)
-signal hurt(health: int)
-signal fell
 signal stepped
 signal jumped
 signal landed
@@ -21,13 +19,11 @@ const RUN_SPEED := 310.0
 const ACCELERATION := 1500.0
 const GRAVITY := 1700.0
 const JUMP_VELOCITY := -690.0
-const MAX_HEALTH := 3
 const LIGHT_COOLDOWN := 3.0
 const SPRITE_SCALE := 0.56
 ## Where the feet are inside one 440x460 frame.
 const FEET := Vector2(283.0, 439.0)
 
-var health := MAX_HEALTH
 var controls_enabled := false
 ## Set by the on-screen joystick.
 var touch_axis := 0.0
@@ -36,7 +32,6 @@ var light_cooldown := 0.0
 var left_limit := 60.0
 var right_limit := 4740.0
 
-var _invulnerable := 0.0
 var _jump_buffer := 0.0
 var _coyote := 0.0
 var _land_timer := 0.0
@@ -76,7 +71,6 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_time += delta
 	light_cooldown = maxf(0.0, light_cooldown - delta)
-	_invulnerable = maxf(0.0, _invulnerable - delta)
 
 	var axis := 0.0
 	var running := false
@@ -108,7 +102,6 @@ func _physics_process(delta: float) -> void:
 		_visual.scale.x = SPRITE_SCALE * signf(axis)
 	_update_animation(delta)
 
-	_visual.modulate.a = 0.45 if _invulnerable > 0.0 and fmod(_invulnerable, 0.2) > 0.1 else 1.0
 	_glow.modulate.a = 0.12 + 0.03 * sin(_time * 2.0) + (0.0 if light_cooldown > 0.0 else 0.05)
 
 func jump() -> void:
@@ -129,23 +122,8 @@ func face(direction: float) -> void:
 	if not is_zero_approx(direction):
 		_visual.scale.x = SPRITE_SCALE * signf(direction)
 
-func take_hit(from_x: float) -> void:
-	if _invulnerable > 0.0 or not controls_enabled:
-		return
-	health -= 1
-	_invulnerable = 1.8
-	var away := signf(global_position.x - from_x)
-	if is_zero_approx(away):
-		away = -facing()
-	velocity = Vector2(away * 330.0, -270.0)
-	hurt.emit(health)
-	if health <= 0:
-		fell.emit()
-
 func restore() -> void:
-	health = MAX_HEALTH
 	velocity = Vector2.ZERO
-	_invulnerable = 1.0
 
 func animation_name() -> StringName:
 	return _sprite.animation

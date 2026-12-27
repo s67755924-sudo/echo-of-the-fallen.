@@ -38,10 +38,6 @@ func flash() -> void:
 	main.player.release_light()
 	await wait(0.2)
 
-func banish(index: int) -> void:
-	var soul = main.level.souls[index]
-	soul.light_from(soul.position, 9999.0)
-
 func start_main() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -109,30 +105,15 @@ func _run() -> void:
 	await talk_through()
 	check(main.flags["npc_met"], "знакомство запомнено")
 
-	print("Заблудшая душа и свет")
+	print("Свет")
 	await stand(1180.0)
-	await wait(0.3)
-	var soul = main.level.souls[0]
-	soul.position.x = main.player.position.x + 170.0
 	await flash()
-	check(soul.is_gone(), "свет рассеивает душу")
 	await wait(0.8)
 	check(main.dim > 0.3, "после света мир тускнеет")
 	await wait(2.5)
 	check(main.dim < 0.05, "потом всё возвращается")
 
-	print("Урон и возвращение")
-	soul.reset()
-	for i in range(3):
-		main.player._invulnerable = 0.0
-		main.player.take_hit(main.player.position.x + 40.0)
-	await wait(3.0)
-	check(main.mode == main.Mode.PLAY, "после потери сил игра продолжается")
-	check(main.player.health == 3, "силы восстановлены")
-	check(absf(main.player.position.x - 700.0) < 80.0, "вернулся к НПС")
-
 	print("Уступы и вещь")
-	banish(1)
 	await stand(3670.0)
 	main.player.jump()
 	await wait(1.2)

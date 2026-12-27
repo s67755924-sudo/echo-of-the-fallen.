@@ -2,7 +2,7 @@ extends Node
 ## Plays the music of both worlds and short sounds from assets/audio/.
 
 const FOLDER := "res://assets/audio/"
-const SOUNDS := ["bell", "disperse", "gate", "hurt", "jump", "key", "land", "lantern",
+const SOUNDS := ["bell", "gate", "jump", "key", "land", "lantern",
 	"light", "pickup", "step1", "step2", "tap", "wrong"]
 
 var _present: AudioStreamPlayer

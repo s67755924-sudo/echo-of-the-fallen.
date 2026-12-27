@@ -79,15 +79,12 @@ func _build_world() -> void:
 	player.right_limit = Level.GATE_X + 90.0
 	player.z_index = 5
 	world.add_child(player)
-	level.build_souls(player)
 
 	camera = Camera2D.new()
 	world.add_child(camera)
 	camera.make_current()
 
 	player.light_released.connect(_on_light)
-	player.hurt.connect(_on_hurt)
-	player.fell.connect(_on_fell)
 	player.jumped.connect(func(): audio.play("jump", -10.0))
 	player.landed.connect(func(): audio.play("land", -10.0))
 	player.stepped.connect(func(): audio.footstep())
@@ -227,8 +224,6 @@ func _set_mode(next: Mode) -> void:
 	player.touch_axis = 0.0
 	touch.visible = playing
 	hud.visible = next in [Mode.PLAY, Mode.DIALOGUE, Mode.CUTSCENE]
-	for soul in level.souls:
-		soul.active = playing
 
 # ------------------------------------------------------------------ menu
 
@@ -252,8 +247,6 @@ func start_game(new_game: bool) -> void:
 	player.velocity = Vector2.ZERO
 	player.restore()
 	player.face(1.0)
-	for soul in level.souls:
-		soul.reset()
 	_follow_camera(1.0)
 	_set_mode(Mode.PLAY)
 	_refresh()
@@ -387,9 +380,6 @@ func _on_light(origin: Vector2) -> void:
 	wave.radius = LIGHT_RADIUS
 	wave.z_index = 8
 	world.add_child(wave)
-	for soul in level.souls:
-		if soul.light_from(origin, LIGHT_RADIUS):
-			audio.play("disperse", -3.0)
 	_try_lanterns(origin)
 	_dim_world()
 
@@ -441,7 +431,7 @@ func _try_lanterns(origin: Vector2) -> void:
 			hud.message("Не тот порядок — огни гаснут.")
 		return
 
-# ------------------------------------------------------------------ memory, damage
+# ------------------------------------------------------------------ memory
 
 ## Picking up the key brings a lost memory back for a little while.
 func _run_memory() -> void:
@@ -480,26 +470,6 @@ func _set_memory(value: float) -> void:
 	backdrop.memory = value
 	level.memory = value
 
-func _on_hurt(_health: int) -> void:
-	audio.play("hurt")
-	_refresh()
-
-func _on_fell() -> void:
-	if mode != Mode.PLAY:
-		return
-	_set_mode(Mode.CUTSCENE)
-	await _fade(1.0, 0.7).finished
-	player.position = Vector2(checkpoint_x, Level.FLOOR)
-	player.restore()
-	for soul in level.souls:
-		soul.reset()
-	_follow_camera(1.0)
-	await get_tree().create_timer(0.4, false).timeout
-	await _fade(0.0, 0.8).finished
-	_set_mode(Mode.PLAY)
-	_refresh()
-	hud.message("Свет угас… но память тебя не отпустила.", 5.0)
-
 func _fade(goal: float, seconds: float) -> Tween:
 	var tween := create_tween()
 	tween.tween_property(_fade_rect, "modulate:a", goal, seconds)
@@ -520,7 +490,7 @@ func objective_id() -> String:
 
 func _refresh() -> void:
 	var place: Dictionary = Locations.find(LOCATION)
-	hud.set_state(player.health, 1 if flags["has_key"] else 0)
+	hud.set_state(1 if flags["has_key"] else 0)
 	hud.set_place(Locations.heading(place, "  ·  "))
 	hud.set_objective(Story.OBJECTIVES[objective_id()])
 
