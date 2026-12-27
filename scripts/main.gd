@@ -16,22 +16,26 @@ const LightWave := preload("res://scripts/light_wave.gd")
 const Save := preload("res://scripts/save_manager.gd")
 const Story := preload("res://scripts/story.gd")
 const Locations := preload("res://scripts/locations.gd")
+const RiddlePanel := preload("res://scripts/riddle_panel.gd")
+const StoryCard := preload("res://scripts/story_card.gd")
 const DIM_SHADER := preload("res://shaders/soul_dim.gdshader")
+const THORN_HANDS := preload("res://assets/story/thorn_hands.png")
 
-enum Mode { TITLE, PLAY, DIALOGUE, CUTSCENE, MAP, PAUSE }
+enum Mode { TITLE, PLAY, DIALOGUE, CUTSCENE, MAP, PAUSE, RIDDLE }
 
 const LOCATION := "sanctuary"
 const LIGHT_RADIUS := 270.0
-const LANTERN_ORDER := ["moon", "flower", "candle"]
+## Насколько сереет мир, пока ключ лежит в кустах.
+const LOST_KEY_HAZE := 0.65
 const START_X := 260.0
-const FLAGS := ["npc_met", "soul_met", "lanterns_solved", "has_key",
-	"medallion_found", "soul_saved", "gate_passed"]
+const FLAGS := ["npc_met", "monk_met", "key_thrown", "has_key", "gate_passed"]
 
 var mode: Mode = Mode.TITLE
 var flags := {}
 var checkpoint_x := START_X
-var lit: Array = []
+var wrong_answers := 0
 var dim := 0.0
+var haze := 0.0
 
 var world: Node2D
 var backdrop: Backdrop
@@ -45,11 +49,15 @@ var dialogue: Dialogue
 var map_screen: MapScreen
 var title: Title
 var pause_menu: Pause
+var riddle: RiddlePanel
+var story_card: StoryCard
 
 var _dim_rect: ColorRect
 var _fade_rect: ColorRect
 var _dim_tween: Tween
 var _mode_before_map: Mode = Mode.PLAY
+## While a cutscene watches something else than the hero.
+var _camera_on_key := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -125,6 +133,14 @@ func _build_screens() -> void:
 	dialogue.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(dialogue)
 
+	riddle = RiddlePanel.new()
+	add_child(riddle)
+	riddle.answered.connect(_on_riddle_answer)
+	riddle.dismissed.connect(func(): _set_mode(Mode.PLAY))
+
+	story_card = StoryCard.new()
+	add_child(story_card)
+
 	map_screen = MapScreen.new()
 	add_child(map_screen)
 	map_screen.closed.connect(_on_map_closed)
@@ -191,6 +207,8 @@ func _go_back() -> void:
 			resume()
 		Mode.MAP:
 			map_screen.close()
+		Mode.RIDDLE:
+			riddle.dismiss()
 
 # ------------------------------------------------------------------ every frame
 
@@ -202,20 +220,26 @@ func _process(delta: float) -> void:
 	player.touch_run = touch.running
 	touch.light_charge = 1.0 - player.light_cooldown / Player.LIGHT_COOLDOWN
 	touch.action_label = Story.PROMPTS.get(current_spot(), "")
-	if level.key_visible() and absf(player.position.x - Level.KEY_SPOT.x) < 60.0 \
-			and player.position.y > Level.KEY_SPOT.y:
-		_run_memory()
 
 func _follow_camera(weight: float) -> void:
 	var view := get_viewport_rect().size
 	var half := view.x * 0.5
-	var goal := clampf(player.position.x + player.facing() * 90.0, half, maxf(half, Level.WIDTH - half))
+	var watched := player.position.x + player.facing() * 90.0
+	if _camera_on_key:
+		watched = level.key_position().x
+	var goal := clampf(watched, half, maxf(half, Level.WIDTH - half))
 	camera.position = Vector2(lerpf(camera.position.x, goal, weight), Level.FLOOR + 118.0 - view.y * 0.5)
 	backdrop.follow(camera.position.x - half, view)
 	level.follow(camera.position.x - half, view.x)
 
 func current_spot() -> String:
-	return level.nearby(player.position, flags["medallion_found"], flags["soul_saved"])
+	return level.nearby(player.position, _monk_waits(), _key_is_lost())
+
+func _monk_waits() -> bool:
+	return not flags["has_key"] and not flags["key_thrown"]
+
+func _key_is_lost() -> bool:
+	return flags["key_thrown"] and not flags["has_key"]
 
 func _set_mode(next: Mode) -> void:
 	mode = next
@@ -232,6 +256,7 @@ func _show_title() -> void:
 	if _dim_tween != null:
 		_dim_tween.kill()
 	_set_dim(0.0)
+	_set_haze(0.0)
 	player.position = Vector2(START_X, Level.FLOOR)
 	level.show_npc(false)
 	_follow_camera(1.0)
@@ -307,21 +332,23 @@ func interact() -> void:
 	match current_spot():
 		"npc":
 			_meet_npc()
-		"stele":
-			_talk("stele")
-		"soul":
-			_meet_soul()
-		"item":
-			_take_medallion()
+		"monk":
+			_meet_monk()
+		"bush":
+			_search_bush()
 		"gate":
 			_use_gate()
 
 func _talk(id: String) -> void:
+	await _say(id)
+	_set_mode(Mode.PLAY)
+
+## A dialogue inside a longer scene: control does not return afterwards.
+func _say(id: String) -> void:
 	_set_mode(Mode.DIALOGUE)
 	dialogue.show_dialogue(id)
 	if dialogue.is_active():
 		await dialogue.finished
-	_set_mode(Mode.PLAY)
 
 func _meet_npc() -> void:
 	player.face(Level.NPC_X - player.position.x)
@@ -337,29 +364,6 @@ func _meet_npc() -> void:
 		await _talk("npc_after")
 	_refresh()
 
-func _meet_soul() -> void:
-	player.face(Level.SOUL_X - player.position.x)
-	if flags["medallion_found"]:
-		await _talk("soul_free")
-		flags["soul_saved"] = true
-		level.free_soul()
-		audio.play("bell")
-		hud.message("Душа обрела покой. Спасённых душ: 1.", 5.0)
-		_save()
-	elif flags["soul_met"]:
-		await _talk("soul_wait")
-	else:
-		await _talk("soul_first")
-		flags["soul_met"] = true
-		_save()
-
-func _take_medallion() -> void:
-	flags["medallion_found"] = true
-	level.show_medallion(false)
-	audio.play("pickup")
-	hud.message("Найдена потерянная вещь.", 5.0)
-	_save()
-
 func _use_gate() -> void:
 	if not flags["has_key"]:
 		audio.play("wrong", -6.0)
@@ -371,84 +375,174 @@ func _use_gate() -> void:
 	_refresh()
 	open_map()
 
+# ------------------------------------------------------------------ the blind monk
+
+func _meet_monk() -> void:
+	player.face(Level.MONK_SPOT.x - player.position.x)
+	player.restore()
+	if not flags["monk_met"]:
+		await _say("monk_intro")
+		flags["monk_met"] = true
+		checkpoint_x = Level.MONK_SPOT.x + 120.0
+		_save()
+		_refresh()
+	_set_mode(Mode.RIDDLE)
+	riddle.open(wrong_answers)
+
+func _on_riddle_answer(text: String) -> void:
+	var verdict: String = RiddlePanel.judge(text)
+	if verdict == "right":
+		riddle.close()
+		_monk_gives_key()
+	elif verdict == "wrong":
+		wrong_answers += 1
+		audio.play("wrong", -6.0)
+		_save()
+		if wrong_answers >= RiddlePanel.TRIES:
+			riddle.close()
+			_monk_throws_key()
+		else:
+			riddle.reply(Story.RIDDLE_REPLIES["wrong_%d" % wrong_answers], wrong_answers)
+	else:
+		riddle.reply(Story.RIDDLE_REPLIES[verdict], wrong_answers)
+
+## Разгадано: монах отдаёт ключ и исчезает, мир на секунду тускнеет.
+func _monk_gives_key() -> void:
+	await _say("monk_right")
+	_set_mode(Mode.CUTSCENE)
+	audio.play("key")
+	await level.fly_key(Level.MONK_HANDS, player.position + Vector2(0, -110), 50.0, 1.2).finished
+	level.hide_key()
+	await level.fade_monk(1.4).finished
+	_stop_dim_tween()
+	_dim_tween = create_tween()
+	_dim_tween.tween_method(_set_dim, 0.0, 0.85, 0.4)
+	_dim_tween.tween_interval(1.0)
+	_dim_tween.tween_method(_set_dim, 0.85, 0.0, 0.6)
+	await _dim_tween.finished
+	# Что-то просыпается в памяти героя.
+	audio.play("bell", -4.0)
+	_wave(player.position + Vector2(0, -95))
+	await get_tree().create_timer(0.8, false).timeout
+	await _play_memory()
+
+## Три неверных ответа: ключ летит в боярышник, камера следит за ним.
+func _monk_throws_key() -> void:
+	flags["key_thrown"] = true
+	_save()
+	await _say("monk_wrong")
+	_set_mode(Mode.CUTSCENE)
+	_stop_dim_tween()
+	_set_dim(0.0)
+	audio.play("jump", -4.0, 0.8)
+	_camera_on_key = true
+	var landing := Vector2(Level.BUSH_X[Level.KEY_BUSH], Level.FLOOR - 50.0)
+	await level.fly_key(Level.MONK_HANDS, landing, 130.0, 2.4).finished
+	level.shake_bush(Level.KEY_BUSH)
+	audio.play("land", -4.0)
+	level.hide_key()
+	await get_tree().create_timer(1.2, false).timeout
+	# Пока камера смотрит на кусты, монах исчезает.
+	level.show_monk(false)
+	_camera_on_key = false
+	await get_tree().create_timer(1.2, false).timeout
+	await _tween_haze(LOST_KEY_HAZE, 1.5).finished
+	player.restore()
+	_set_mode(Mode.PLAY)
+	_refresh()
+	hud.message("Монах исчез. Ключ остался где-то в боярышнике.", 6.0)
+
+func _search_bush() -> void:
+	var index := level.bush_at(player.position.x)
+	player.face(Level.BUSH_X[index] - player.position.x)
+	player.restore()
+	level.shake_bush(index)
+	if index != Level.KEY_BUSH:
+		audio.play("wrong", -10.0)
+		hud.message("Только колючки. Ключа здесь нет.")
+		return
+	_set_mode(Mode.CUTSCENE)
+	audio.play("land", -6.0)
+	story_card.show_card(THORN_HANDS, "Колючки царапают руки.")
+	await story_card.finished
+	audio.play("key")
+	var from := Vector2(Level.BUSH_X[index], Level.FLOOR - 50.0)
+	await level.fly_key(from, player.position + Vector2(0, -110), 70.0, 0.9).finished
+	level.hide_key()
+	await _tween_haze(0.0, 1.0).finished
+	await _play_memory()
+
 # ------------------------------------------------------------------ light
 
 func _on_light(origin: Vector2) -> void:
 	audio.play("light", -2.0)
+	_wave(origin)
+	_light_lanterns(origin)
+	_dim_world()
+
+func _wave(origin: Vector2) -> void:
 	var wave := LightWave.new()
 	wave.position = origin
 	wave.radius = LIGHT_RADIUS
 	wave.z_index = 8
 	world.add_child(wave)
-	_try_lanterns(origin)
-	_dim_world()
 
 ## The price of the light.
 func _dim_world() -> void:
-	if _dim_tween != null and _dim_tween.is_valid():
-		_dim_tween.kill()
+	_stop_dim_tween()
 	_dim_tween = create_tween()
 	_dim_tween.tween_interval(0.3)
 	_dim_tween.tween_method(_set_dim, dim, 0.9, 0.3)
 	_dim_tween.tween_interval(1.3)
 	_dim_tween.tween_method(_set_dim, 0.9, 0.0, 1.0)
 
+func _stop_dim_tween() -> void:
+	if _dim_tween != null and _dim_tween.is_valid():
+		_dim_tween.kill()
+
 func _set_dim(value: float) -> void:
 	dim = value
-	var material_: ShaderMaterial = _dim_rect.material
-	material_.set_shader_parameter("strength", value)
-	_dim_rect.visible = value > 0.001
+	_apply_veil()
 
-func _try_lanterns(origin: Vector2) -> void:
-	if flags["lanterns_solved"] or origin.y < Level.FLOOR - 200.0:
+## The grey that stays while the key is lost.
+func _set_haze(value: float) -> void:
+	haze = value
+	_apply_veil()
+
+func _tween_haze(goal: float, seconds: float) -> Tween:
+	var tween := create_tween()
+	tween.tween_method(_set_haze, haze, goal, seconds)
+	return tween
+
+func _apply_veil() -> void:
+	var material_: ShaderMaterial = _dim_rect.material
+	material_.set_shader_parameter("strength", dim)
+	material_.set_shader_parameter("haze", haze)
+	_dim_rect.visible = maxf(dim, haze) > 0.001
+
+## Свет зажигает фонарь, рядом с которым стоит герой.
+func _light_lanterns(origin: Vector2) -> void:
+	if origin.y < Level.FLOOR - 200.0:
 		return
 	for kind in Level.LANTERN_X:
-		var x: float = Level.LANTERN_X[kind]
-		if absf(x - origin.x) > 135.0:
-			continue
-		if lit.has(kind):
-			return
-		if kind == LANTERN_ORDER[lit.size()]:
-			lit.append(kind)
+		if absf(Level.LANTERN_X[kind] - origin.x) <= 135.0 and not level.lantern_lit(kind):
 			level.set_lantern(kind, true)
 			audio.play("lantern")
-			if lit.size() == LANTERN_ORDER.size():
-				flags["lanterns_solved"] = true
-				checkpoint_x = 2900.0
-				player.restore()
-				level.show_key(true)
-				audio.play("bell")
-				hud.message("Все три фонаря горят. Что-то звякнуло над средним.", 5.0)
-				_save()
-				_refresh()
-			else:
-				hud.message("Фонарь запомнил свет.")
-		else:
-			lit.clear()
-			for other in Level.LANTERN_X:
-				level.set_lantern(other, false)
-			audio.play("wrong")
-			hud.message("Не тот порядок — огни гаснут.")
-		return
+			hud.message("Фонарь запомнил свет.")
 
 # ------------------------------------------------------------------ memory
 
-## Picking up the key brings a lost memory back for a little while.
-func _run_memory() -> void:
+## The key brings a lost memory back for a little while.
+func _play_memory() -> void:
 	_set_mode(Mode.CUTSCENE)
 	flags["has_key"] = true
-	level.show_key(false)
+	_stop_dim_tween()
 	_set_dim(0.0)
-	if _dim_tween != null:
-		_dim_tween.kill()
-	audio.play("key")
 	audio.to_memory(true, 2.0)
 	level.start_memory(player.position)
 	await _tween_memory(1.0, 2.4).finished
 	await get_tree().create_timer(1.0, false).timeout
-	_set_mode(Mode.DIALOGUE)
-	dialogue.show_dialogue("memory")
-	await dialogue.finished
+	await _say("memory")
 	_set_mode(Mode.CUTSCENE)
 	audio.to_memory(false, 2.0)
 	await _tween_memory(0.0, 2.0).finished
@@ -478,15 +572,17 @@ func _fade(goal: float, seconds: float) -> Tween:
 # ------------------------------------------------------------------ progress
 
 func objective_id() -> String:
-	if not flags["npc_met"] and not flags["lanterns_solved"]:
-		return "meet"
-	if not flags["lanterns_solved"]:
-		return "lanterns"
-	if not flags["has_key"]:
-		return "key"
-	if not flags["gate_passed"]:
+	if flags["gate_passed"]:
+		return "done"
+	if flags["has_key"]:
 		return "gate"
-	return "done"
+	if flags["key_thrown"]:
+		return "search"
+	if flags["monk_met"]:
+		return "riddle"
+	if flags["npc_met"]:
+		return "tower"
+	return "meet"
 
 func _refresh() -> void:
 	var place: Dictionary = Locations.find(LOCATION)
@@ -497,6 +593,7 @@ func _refresh() -> void:
 func _save() -> void:
 	var data: Dictionary = flags.duplicate()
 	data["checkpoint_x"] = checkpoint_x
+	data["wrong_answers"] = wrong_answers
 	Save.write_progress(data)
 
 func _load_progress() -> void:
@@ -504,16 +601,15 @@ func _load_progress() -> void:
 	for flag in FLAGS:
 		flags[flag] = bool(data.get(flag, false))
 	checkpoint_x = clampf(float(data.get("checkpoint_x", START_X)), START_X, Level.GATE_X)
+	wrong_answers = clampi(int(data.get("wrong_answers", 0)), 0, RiddlePanel.TRIES)
 
 func _apply_progress() -> void:
-	var solved: bool = flags["lanterns_solved"]
-	lit = LANTERN_ORDER.duplicate() if solved else []
 	for kind in Level.LANTERN_X:
-		level.set_lantern(kind, solved)
-	level.show_key(solved and not flags["has_key"])
+		level.set_lantern(kind, false)
+	level.hide_key()
 	level.set_gate_open(flags["has_key"])
-	level.show_medallion(not flags["medallion_found"])
-	level.show_soul(not flags["soul_saved"])
+	level.show_monk(_monk_waits())
 	level.show_npc(true)
 	level.end_memory()
 	_set_memory(0.0)
+	_set_haze(LOST_KEY_HAZE if _key_is_lost() else 0.0)

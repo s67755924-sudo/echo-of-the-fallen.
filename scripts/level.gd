@@ -1,5 +1,5 @@
 extends Node2D
-## Разрушенное святилище: земля, уступы, предметы и те, кто здесь живёт.
+## Разрушенное святилище: земля, колокольня, боярышник и те, кто здесь живёт.
 
 const Strip := preload("res://scripts/sprite_strip.gd")
 
@@ -8,23 +8,28 @@ const GROUND_MEMORY := preload("res://assets/districts/sanctuary/ground_memory.p
 const FRONT := preload("res://assets/districts/sanctuary/front.png")
 const FRONT_MEMORY := preload("res://assets/districts/sanctuary/front_memory.png")
 const NPC := preload("res://assets/characters/npc_placeholder.png")
-const SOUL := preload("res://assets/characters/soul_placeholder.png")
+const MONK := preload("res://assets/characters/monk.png")
+const TOWER := preload("res://assets/districts/sanctuary/belltower.png")
+const HAWTHORN := preload("res://assets/props/hawthorn.png")
 const BELOVED := preload("res://assets/characters/beloved.png")
 const BUTTERFLY := preload("res://assets/characters/butterfly.png")
 const GLOW := preload("res://assets/props/glow.png")
-const LEDGE := preload("res://assets/props/ledge.png")
 
 const WIDTH := 4800.0
 const FLOOR := 602.0
 const NPC_X := 820.0
-const SOUL_X := 2100.0
-const STELE_X := 2480.0
 const GATE_X := 4600.0
-const LANTERN_X := {"candle": 2750.0, "moon": 3050.0, "flower": 3350.0}
-## Centre of each ledge and the height of its top.
-const LEDGES := [Vector2(3700, 492), Vector2(3960, 385)]
-const MEDALLION := Vector2(3995, 385)
-const KEY_SPOT := Vector2(3050, 440)
+const LANTERN_X := {"candle": 1350.0, "moon": 1800.0, "flower": 2250.0}
+## Колокольня: верхний левый угол картинки и доски, по которым можно подняться
+## (Rect2: левый край, высота поверхности, ширина, толщина).
+const TOWER_CORNER := Vector2(2540, -248)
+const LEDGES := [Rect2(2802, 500, 238, 20), Rect2(2640, 400, 260, 20), Rect2(2622, 300, 436, 20)]
+## Где сидит монах (точка на полу звонницы) и где он держит ключ.
+const MONK_SPOT := Vector2(2735, 300)
+const MONK_HANDS := Vector2(2725, 228)
+## Кусты боярышника во дворе; ключ падает в куст с номером KEY_BUSH.
+const BUSH_X := [3400.0, 3650.0, 3900.0]
+const KEY_BUSH := 1
 
 ## 0 — настоящее, 1 — воспоминание.
 var memory := 0.0:
@@ -39,8 +44,8 @@ var _time := 0.0
 var _ground: Node2D
 var _front: Node2D
 var _npc: Sprite2D
-var _soul: Sprite2D
-var _medallion: Sprite2D
+var _monk: Sprite2D
+var _bushes: Array[Sprite2D] = []
 var _gate: Sprite2D
 var _key: Node2D
 var _lanterns := {}
@@ -61,20 +66,24 @@ func follow(camera_left: float, view_width: float) -> void:
 	_front.queue_redraw()
 
 ## What the hero can do where he stands ("" = nothing).
-func nearby(at: Vector2, medallion_taken: bool, soul_saved: bool) -> String:
-	if not medallion_taken and absf(at.x - MEDALLION.x) < 75.0 and absf(at.y - MEDALLION.y) < 40.0:
-		return "item"
+func nearby(at: Vector2, monk_here: bool, searching: bool) -> String:
+	if monk_here and absf(at.x - MONK_SPOT.x) < 140.0 and absf(at.y - MONK_SPOT.y) < 30.0:
+		return "monk"
 	if at.y < FLOOR - 40.0:
 		return ""
 	if absf(at.x - NPC_X) < 120.0:
 		return "npc"
-	if not soul_saved and absf(at.x - SOUL_X) < 100.0:
-		return "soul"
-	if absf(at.x - STELE_X) < 90.0:
-		return "stele"
+	if searching and bush_at(at.x) >= 0:
+		return "bush"
 	if absf(at.x - GATE_X) < 140.0:
 		return "gate"
 	return ""
+
+func bush_at(x: float) -> int:
+	for i in range(BUSH_X.size()):
+		if absf(x - BUSH_X[i]) < 110.0:
+			return i
+	return -1
 
 # ------------------------------------------------------------------ building
 
@@ -100,8 +109,7 @@ func _solid(centre: Vector2, size: Vector2, one_way: bool) -> void:
 func _build_collision() -> void:
 	_solid(Vector2(WIDTH * 0.5, FLOOR + 60.0), Vector2(WIDTH + 600.0, 120.0), false)
 	for ledge in LEDGES:
-		_solid(Vector2(ledge.x, ledge.y + 10.0), Vector2(236.0, 20.0), true)
-		_sprite(LEDGE, Vector2(ledge.x - 120.0, ledge.y - 3.0), 0)
+		_solid(ledge.get_center(), ledge.size, true)
 
 func _sprite(texture: Texture2D, corner: Vector2, layer: int) -> Sprite2D:
 	var node := Sprite2D.new()
@@ -117,14 +125,16 @@ func _prop(name_: String, x: float, height: float, width: float) -> Sprite2D:
 	return _sprite(texture, Vector2(x - width * 0.5, FLOOR - height), 0)
 
 func _build_props() -> void:
-	_prop("stele", STELE_X, 170.0, 130.0)
+	_sprite(TOWER, TOWER_CORNER, -1)
 	_gate = _prop("gate_closed", GATE_X, 440.0, 300.0)
 	for kind in LANTERN_X:
 		_lanterns[kind] = _prop("lantern_%s_off" % kind, LANTERN_X[kind], 229.0, 150.0)
-	_medallion = _sprite(load("res://assets/props/medallion.png"), MEDALLION + Vector2(-35, -68), 1)
+	for i in range(BUSH_X.size()):
+		var bush := _sprite(HAWTHORN, Vector2(BUSH_X[i] - 135.0, FLOOR - 180.0), 3)
+		bush.flip_h = i != KEY_BUSH
+		_bushes.append(bush)
 
 	_key = Node2D.new()
-	_key.position = KEY_SPOT
 	_key.z_index = 7
 	var halo := Sprite2D.new()
 	halo.texture = GLOW
@@ -135,49 +145,69 @@ func _build_props() -> void:
 	_key.add_child(halo)
 	var key_art := Sprite2D.new()
 	key_art.texture = load("res://assets/props/key.png")
-	key_art.scale = Vector2(0.7, 0.7)
+	key_art.scale = Vector2(0.6, 0.6)
 	_key.add_child(key_art)
 	_key.visible = false
 	add_child(_key)
 
-## Временные фигуры: настоящие персонажи появятся вместе с сюжетом.
+## Временные фигуры: настоящих персонажей нарисуют позже.
 func _build_people() -> void:
 	_npc = _sprite(NPC, Vector2(NPC_X - 100.0, FLOOR - 298.0), 1)
-	_soul = _sprite(SOUL, Vector2(SOUL_X - 100.0, FLOOR - 298.0), 1)
+	_monk = _sprite(MONK, MONK_SPOT - Vector2(90.0, 170.0), 1)
 
 # ------------------------------------------------------------------ changes
 
 func show_npc(on: bool) -> void:
 	_npc.visible = on
 
+func show_monk(on: bool) -> void:
+	_monk.visible = on
+	_monk.modulate.a = 1.0
+
+func monk_visible() -> bool:
+	return _monk.visible
+
+## Монах тает в воздухе.
+func fade_monk(seconds: float) -> Tween:
+	var tween := create_tween()
+	tween.tween_property(_monk, "modulate:a", 0.0, seconds)
+	tween.tween_callback(func(): _monk.visible = false)
+	return tween
+
 func set_lantern(kind: String, lit: bool) -> void:
 	var sprite: Sprite2D = _lanterns[kind]
 	sprite.texture = load("res://assets/props/lantern_%s_%s.png" % [kind, "on" if lit else "off"])
 
-func show_key(on: bool) -> void:
-	_key.visible = on
+func lantern_lit(kind: String) -> bool:
+	return _lanterns[kind].texture.resource_path.ends_with("_on.png")
 
-func key_visible() -> bool:
-	return _key.visible
+## Ключ летит по дуге: arc — насколько выше прямой линии.
+func fly_key(from: Vector2, to: Vector2, arc: float, seconds: float) -> Tween:
+	_key.position = from
+	_key.rotation = 0.0
+	_key.visible = true
+	var tween := create_tween()
+	var path := func(t: float) -> void:
+		_key.position = from.lerp(to, t) + Vector2(0.0, -arc * 4.0 * t * (1.0 - t))
+		_key.rotation = TAU * t * signf(to.x - from.x)
+	tween.tween_method(path, 0.0, 1.0, seconds)
+	return tween
+
+func hide_key() -> void:
+	_key.visible = false
+
+func key_position() -> Vector2:
+	return _key.position
+
+func shake_bush(index: int) -> void:
+	var bush: Sprite2D = _bushes[index]
+	var rest: float = BUSH_X[index] - 135.0
+	var tween := create_tween()
+	for offset in [9.0, -7.0, 5.0, -3.0, 0.0]:
+		tween.tween_property(bush, "position:x", rest + offset, 0.06)
 
 func set_gate_open(open: bool) -> void:
 	_gate.texture = load("res://assets/props/gate_%s.png" % ("open" if open else "closed"))
-
-func show_medallion(on: bool) -> void:
-	_medallion.visible = on
-
-func show_soul(on: bool) -> void:
-	_soul.visible = on
-	_soul.position.y = FLOOR - 298.0
-	_soul.modulate = Color.WHITE
-
-## The saved soul turns golden and rises.
-func free_soul() -> void:
-	var tween := create_tween()
-	tween.tween_property(_soul, "modulate", Color(1.6, 1.35, 0.85, 1.0), 0.8)
-	tween.tween_property(_soul, "position:y", FLOOR - 560.0, 2.4)
-	tween.parallel().tween_property(_soul, "modulate:a", 0.0, 2.4)
-	tween.tween_callback(func(): _soul.visible = false)
 
 # ------------------------------------------------------------------ memory
 
@@ -250,8 +280,6 @@ func _move_butterflies() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if _key.visible:
-		_key.position.y = KEY_SPOT.y + sin(_time * 2.2) * 9.0
 	_move_butterflies()
 
 func _draw_ground() -> void:
