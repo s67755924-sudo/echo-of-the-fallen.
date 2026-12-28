@@ -26,7 +26,8 @@ const TOWER_CORNER := Vector2(2540, -248)
 const LEDGES := [Rect2(2802, 500, 238, 20), Rect2(2640, 400, 260, 20), Rect2(2622, 300, 436, 20)]
 ## Где сидит монах (точка на полу звонницы) и где он держит ключ.
 const MONK_SPOT := Vector2(2735, 300)
-const MONK_HANDS := Vector2(2725, 228)
+const MONK_HANDS := Vector2(2710, 200)
+const MONK_HEIGHT := 170.0
 ## Кусты боярышника во дворе; ключ падает в куст с номером KEY_BUSH.
 const BUSH_X := [3400.0, 3650.0, 3900.0]
 const KEY_BUSH := 1
@@ -150,10 +151,13 @@ func _build_props() -> void:
 	_key.visible = false
 	add_child(_key)
 
-## Временные фигуры: настоящих персонажей нарисуют позже.
+## Житель пока временный; монах нарисован.
 func _build_people() -> void:
 	_npc = _sprite(NPC, Vector2(NPC_X - 100.0, FLOOR - 298.0), 1)
-	_monk = _sprite(MONK, MONK_SPOT - Vector2(90.0, 170.0), 1)
+	# Anchored at his feet, so that breathing does not lift him off the floor.
+	_monk = _sprite(MONK, MONK_SPOT, 1)
+	_monk.offset = Vector2(-MONK.get_width() * 0.5, -MONK.get_height())
+	_monk.scale = Vector2.ONE * (MONK_HEIGHT / MONK.get_height())
 
 # ------------------------------------------------------------------ changes
 
@@ -280,6 +284,8 @@ func _move_butterflies() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	# Quiet breathing.
+	_monk.scale.y = MONK_HEIGHT / MONK.get_height() * (1.0 + 0.008 * sin(_time * 1.6))
 	_move_butterflies()
 
 func _draw_ground() -> void:
