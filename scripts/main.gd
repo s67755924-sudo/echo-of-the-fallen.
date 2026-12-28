@@ -47,6 +47,8 @@ var hud: Hud
 var touch: Touch
 var dialogue: Dialogue
 var map_screen: MapScreen
+## On-screen buttons are shown only on a phone.
+var touch_screen := OS.has_feature("mobile")
 var title: Title
 var pause_menu: Pause
 var riddle: RiddlePanel
@@ -166,7 +168,7 @@ func _configure_input() -> void:
 	var keys := {
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT], "run": [KEY_SHIFT],
 		"jump": [KEY_SPACE, KEY_W, KEY_UP], "light": [KEY_F, KEY_Q], "interact": [KEY_E],
-		"pause": [KEY_ESCAPE], "map": [KEY_M],
+		"pause": [KEY_ESCAPE], "map": [KEY_M], "fullscreen": [KEY_F11],
 	}
 	for action in keys:
 		if InputMap.has_action(action):
@@ -184,6 +186,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use_light()
 	elif event.is_action_pressed("interact"):
 		interact()
+	elif event.is_action_pressed("fullscreen"):
+		_toggle_fullscreen()
 	elif event.is_action_pressed("pause"):
 		_go_back()
 	elif event.is_action_pressed("map"):
@@ -197,6 +201,11 @@ func _notification(what: int) -> void:
 		_go_back()
 	elif what == NOTIFICATION_APPLICATION_PAUSED and mode == Mode.PLAY:
 		toggle_pause()
+
+func _toggle_fullscreen() -> void:
+	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full
+		else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 ## Escape on a computer, the "back" button on a phone.
 func _go_back() -> void:
@@ -219,7 +228,10 @@ func _process(delta: float) -> void:
 	player.touch_axis = touch.axis
 	player.touch_run = touch.running
 	touch.light_charge = 1.0 - player.light_cooldown / Player.LIGHT_COOLDOWN
-	touch.action_label = Story.PROMPTS.get(current_spot(), "")
+	var action: String = Story.PROMPTS.get(current_spot(), "")
+	touch.action_label = action
+	hud.set_prompt("" if touch_screen or action.is_empty() else "E — " + action)
+	hud.set_light_ready(player.light_cooldown <= 0.0)
 
 func _follow_camera(weight: float) -> void:
 	var view := get_viewport_rect().size
@@ -246,7 +258,9 @@ func _set_mode(next: Mode) -> void:
 	var playing := next == Mode.PLAY
 	player.controls_enabled = playing
 	player.touch_axis = 0.0
-	touch.visible = playing
+	touch.visible = playing and touch_screen
+	if not playing:
+		hud.set_prompt("")
 	hud.visible = next in [Mode.PLAY, Mode.DIALOGUE, Mode.CUTSCENE]
 
 # ------------------------------------------------------------------ menu
@@ -279,7 +293,10 @@ func start_game(new_game: bool) -> void:
 	hud.title_card(Locations.heading(place, "\n"))
 	if new_game:
 		await _talk("intro")
-		hud.message("Слева — идти (до конца — бежать). Справа — прыжок и свет.", 7.0)
+		if touch_screen:
+			hud.message("Слева — идти (до конца — бежать). Справа — прыжок и свет.", 7.0)
+		else:
+			hud.message("A, D или стрелки — идти, Shift — бежать, пробел — прыжок, F — свет, E — действие.", 10.0)
 	else:
 		hud.message("Ты вернулся в святилище.")
 

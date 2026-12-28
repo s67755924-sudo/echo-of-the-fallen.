@@ -87,7 +87,7 @@ func _show_line() -> void:
 	_body.text = line[1]
 	_body.visible_characters = 0
 	_clock = 0.0
-	_hint.text = "коснитесь экрана  ▸"
+	_hint.text = UI.continue_hint()
 
 func _build() -> void:
 	_root = Control.new()

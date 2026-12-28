@@ -51,6 +51,22 @@ func answer(text: String) -> void:
 	main.riddle.submit()
 	await wait(0.1)
 
+## Presses keys as a computer keyboard would.
+func type_and_enter(text: String) -> void:
+	for i in range(text.length()):
+		var letter := InputEventKey.new()
+		letter.pressed = true
+		letter.unicode = text.unicode_at(i)
+		root.push_input(letter)
+	await process_frame
+	check(main.riddle.typed() == text, "буквы с клавиатуры попадают в поле: " + text)
+	var enter := InputEventKey.new()
+	enter.pressed = true
+	enter.keycode = KEY_ENTER
+	enter.physical_keycode = KEY_ENTER
+	root.push_input(enter)
+	await wait(0.1)
+
 func climb_to_monk() -> void:
 	await stand(2940.0)
 	main.player.jump()
@@ -117,6 +133,12 @@ func _run() -> void:
 	await wait(1.0)
 	check(main.player.is_on_floor(), "приземлился")
 
+	print("Компьютер и телефон")
+	check(not main.touch_screen and not main.touch.visible, "на компьютере экранных кнопок нет")
+	main.touch_screen = true
+	main._set_mode(main.Mode.PLAY)
+	check(main.touch.visible, "на телефоне кнопки есть")
+
 	print("Сенсорное управление")
 	var stick := Vector2(200.0, main.touch.get_viewport_rect().size.y - 150.0)
 	main.touch.press(3, stick)
@@ -130,10 +152,13 @@ func _run() -> void:
 	main.touch.release(3)
 	check(main.touch.axis == 0.0, "палец убран — герой стоит")
 	await wait(1.0)
+	main.touch_screen = false
+	main._set_mode(main.Mode.PLAY)
 
 	print("НПС")
 	await stand(780.0)
 	check(main.current_spot() == "npc", "рядом с НПС есть действие")
+	check(main.hud.prompt_text() == "E — Говорить", "подсказка с клавишей действия")
 	main.interact()
 	await wait(0.2)
 	check(main.dialogue.is_active(), "разговор начался")
@@ -171,6 +196,10 @@ func _run() -> void:
 	check(main.riddle.is_open() and not main.dialogue.is_active(), "вернулся к загадке без вступления")
 
 	print("Почти верные ответы")
+	await type_and_enter("прости")
+	check(main.riddle.reply_text().contains("Близко"), "Enter отправляет ответ")
+	await type_and_enter("прощение")
+	check(main.riddle.reply_text().contains("родня"), "после ответа можно сразу печатать дальше")
 	for near in [["прости", "Близко"], ["Прощение.", "родня"], ["До свидания!", "вернуться"]]:
 		await answer(near[0])
 		check(main.riddle.reply_text().contains(near[1]), "ответ монаха на «%s»" % near[0])

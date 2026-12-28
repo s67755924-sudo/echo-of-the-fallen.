@@ -75,6 +75,6 @@ func _build() -> void:
 	_caption = UI.label("", 24)
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_caption)
-	var hint := UI.label("коснитесь экрана  ▸", 14, UI.MUTED)
+	var hint := UI.label(UI.continue_hint(), 14, UI.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(hint)

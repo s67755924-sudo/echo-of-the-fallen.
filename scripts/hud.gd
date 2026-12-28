@@ -15,6 +15,8 @@ var _place: Label
 var _objective: Label
 var _message: Label
 var _card: Label
+var _prompt: Label
+var _light_hint: Label
 var _message_time := 0.0
 var _card_tween: Tween
 
@@ -36,6 +38,10 @@ func _ready() -> void:
 	_message = _centred(UI.label("", 22), 132.0, 80.0)
 	_card = _centred(UI.label("", 40), 200.0, 130.0)
 	_card.modulate.a = 0.0
+	# Keyboard hints; on a phone the on-screen buttons say the same.
+	_prompt = _bottom(UI.label("", 24, UI.GOLD), 0.0, 1.0, HORIZONTAL_ALIGNMENT_CENTER)
+	_light_hint = _bottom(UI.label("F — свет", 18), 0.0, 1.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	_light_hint.visible = not UI.on_phone()
 
 	var row := HBoxContainer.new()
 	row.anchor_left = 1.0
@@ -65,6 +71,28 @@ func _centred(node: Label, top: float, height: float) -> Label:
 	node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_root.add_child(node)
 	return node
+
+func _bottom(node: Label, left: float, right: float, alignment: HorizontalAlignment) -> Label:
+	node.anchor_left = left
+	node.anchor_right = right
+	node.anchor_top = 1.0
+	node.anchor_bottom = 1.0
+	node.offset_left = 28.0
+	node.offset_right = -28.0
+	node.offset_top = -52.0
+	node.offset_bottom = -18.0
+	node.horizontal_alignment = alignment
+	_root.add_child(node)
+	return node
+
+func set_prompt(text: String) -> void:
+	_prompt.text = text
+
+func prompt_text() -> String:
+	return _prompt.text
+
+func set_light_ready(charged: bool) -> void:
+	_light_hint.modulate.a = 1.0 if charged else 0.35
 
 func _process(delta: float) -> void:
 	if _message_time > 0.0:

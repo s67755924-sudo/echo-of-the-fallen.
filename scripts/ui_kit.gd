@@ -42,6 +42,13 @@ static func button(text: String, size := Vector2(300, 64), font_size := 22) -> B
 	node.add_theme_stylebox_override("disabled", box(Color(0.04, 0.035, 0.05, 0.6), Color("#453b4b")))
 	return node
 
+## On a phone there are on-screen buttons; on a computer, keyboard and mouse.
+static func on_phone() -> bool:
+	return OS.has_feature("mobile")
+
+static func continue_hint() -> String:
+	return "коснитесь экрана  ▸" if on_phone() else "пробел или щелчок мыши  ▸"
+
 static func full_rect(node: Control) -> Control:
 	node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return node

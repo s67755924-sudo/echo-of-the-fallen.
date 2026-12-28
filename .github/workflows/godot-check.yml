@@ -44,12 +44,19 @@ jobs:
       - name: Play through the first district
         run: timeout 300 godot --headless --path . --script res://tests/smoke_test.gd 2>&1 | tee test.log
 
+      # A headless run never compiles shaders, so play once more with real drawing.
+      - name: Play through with real rendering
+        run: >-
+          timeout 300 xvfb-run -a -s "-screen 0 1600x900x24"
+          godot --path . --rendering-driver opengl3 --audio-driver Dummy
+          --script res://tests/smoke_test.gd 2>&1 | tee render.log
+
       # Godot can exit with code 0 even when a script fails to load.
       - name: Fail on script errors
         if: always()
         run: |
-          touch parse.log launch.log test.log
-          if grep -nE "SCRIPT ERROR|Parse Error|Failed to load script|SHADER ERROR" parse.log launch.log test.log; then
+          touch parse.log launch.log test.log render.log
+          if grep -nE "SCRIPT ERROR|Parse Error|Failed to load script|SHADER ERROR" parse.log launch.log test.log render.log; then
             echo "::error::Godot reported script errors (see lines above)"
             exit 1
           fi
@@ -63,3 +70,64 @@ jobs:
             ~/.local/share/godot/app_userdata/**
             .godot/
           if-no-files-found: ignore
+
+  windows:
+    name: Build the Windows game
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Godot 4 with export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.4.1
+          use-dotnet: false
+          include-templates: true
+
+      - name: Build
+        run: |
+          mkdir -p build/windows
+          godot --headless --path . --import
+          godot --headless --path . --export-release "Windows Desktop" build/windows/EchoOfTheFallen.exe
+          test -s build/windows/EchoOfTheFallen.exe
+          ls -l build/windows
+
+      - name: Upload the game
+        uses: actions/upload-artifact@v5
+        with:
+          name: EchoOfTheFallen-Windows
+          path: build/windows/
+          if-no-files-found: error
+
+  windows-start:
+    name: Start the built game on Windows
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download the game
+        uses: actions/download-artifact@v5
+        with:
+          name: EchoOfTheFallen-Windows
+          path: game
+
+      - name: Start it and read its log
+        shell: pwsh
+        run: |
+          $log = Join-Path $PWD "run.log"
+          $game = Start-Process -FilePath game/EchoOfTheFallen.exe -PassThru `
+            -ArgumentList "--headless", "--quit-after", "300", "--log-file", "`"$log`""
+          $null = $game.Handle
+          if (-not $game.WaitForExit(120000)) { $game.Kill(); throw "The game did not exit" }
+          Get-Content $log
+          if ($game.ExitCode -ne 0) { throw "Exit code $($game.ExitCode)" }
+          if (Select-String -Path $log -Pattern "SCRIPT ERROR|Parse Error|Failed to load") {
+            throw "The game reported errors"
+          }
+

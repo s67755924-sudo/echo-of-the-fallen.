@@ -27,6 +27,7 @@ func open(wrong_answers: int) -> void:
 	_reply.text = ""
 	_show_tries(wrong_answers)
 	_root.visible = true
+	_focus_field.call_deferred()
 
 func close() -> void:
 	_field.release_focus()
@@ -45,6 +46,19 @@ func reply(text: String, wrong_answers: int) -> void:
 	_reply.text = text
 	_field.text = ""
 	_show_tries(wrong_answers)
+	_focus_field.call_deferred()
+
+## On a computer the player can type straight away. On a phone that would
+## throw the keyboard up before the riddle is read.
+func _focus_field() -> void:
+	if UI.on_phone() or not is_open():
+		return
+	_field.grab_focus()
+	if _field.has_method("edit"):
+		_field.call("edit")
+
+func typed() -> String:
+	return _field.text
 
 func reply_text() -> String:
 	return _reply.text
@@ -129,7 +143,7 @@ func _build() -> void:
 	top.add_child(later)
 
 	_field = LineEdit.new()
-	_field.placeholder_text = "Напишите ответ"
+	_field.placeholder_text = "Напишите ответ" if UI.on_phone() else "Напишите ответ и нажмите Enter"
 	_field.max_length = 40
 	_field.custom_minimum_size = Vector2(0, 56)
 	_field.add_theme_font_size_override("font_size", 24)

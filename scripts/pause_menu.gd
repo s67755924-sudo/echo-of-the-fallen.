@@ -32,7 +32,11 @@ func _ready() -> void:
 		var wanted: Signal = entry[1]
 		button.pressed.connect(func(): wanted.emit())
 		column.add_child(button)
-	var note := UI.label("Прогресс сохраняется сам.", 16, UI.MUTED)
+	var saved := "Прогресс сохраняется сам."
+	if not UI.on_phone():
+		saved = "A, D или стрелки — идти · Shift — бежать · пробел — прыжок · F — свет\n" \
+			+ "E — действие · M — карта · F11 — во весь экран\n\n" + saved
+	var note := UI.label(saved, 16, UI.MUTED)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(note)
 	_root.visible = false
